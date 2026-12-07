@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <title>درع VPN — حماية وتقسيم التطبيقات</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- ═══ CUSTOM FRAMELESS TITLEBAR ═══ -->
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <div class="brand-logo">
+        <img src="../../assets/icon.png" alt="درع VPN">
+      </div>
+      <div class="brand-name">
+        <span>درع VPN</span>
+        <span class="brand-tag">PRO</span>
+      </div>
+    </div>
+
+    <div id="tbStatusPill" class="titlebar-status">
+      <span class="status-dot"></span>
+      <span id="tbStatusText">غير متصل</span>
+    </div>
+
+    <div class="titlebar-actions">
+      <button id="btnThemeToggle" class="tb-icon-btn" title="تبديل المظهر (داكن / فاتح)" aria-label="تبديل المظهر">
+        <svg id="icoThemeMoon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="icoThemeSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <div class="tb-divider"></div>
+      <button id="btnWinMin" class="win-btn" title="تصغير" aria-label="تصغير">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="3" y1="8.5" x2="13" y2="8.5"/></svg>
+      </button>
+      <button id="btnWinMax" class="win-btn" title="تكبير / استعادة" aria-label="تكبير">
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/></svg>
+      </button>
+      <button id="btnWinClose" class="win-btn close" title="إغلاق" aria-label="إغلاق">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══ APP SHELL ═══ -->
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <nav class="nav-list" aria-label="التنقل الرئيسي">
+        <button class="nav-item active" data-page="dashboard">
+          <span class="nav-item-main">
+            <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+            <span>لوحة الاتصال</span>
+          </span>
+        </button>
+        <button class="nav-item" data-page="servers">
+          <span class="nav-item-main">
+            <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+            <span>السيرفرات والدول</span>
+          </span>
+          <span id="badgeServers" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-page="apps">
+          <span class="nav-item-main">
+            <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+            <span>تقسيم التطبيقات</span>
+          </span>
+          <span id="badgeApps" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-page="timer">
+          <span class="nav-item-main">
+            <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg></span>
+            <span>المؤقت والجدولة</span>
+          </span>
+          <span id="dotTimerActive" class="nav-live-dot" title="المؤقت نشط"></span>
+        </button>
+        <button class="nav-item" data-page="security">
+          <span class="nav-item-main">
+            <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <span>الأمان والإعدادات</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-info-card">
+          <div class="mini-info-row">
+            <span class="mini-info-label">المحرك النشط</span>
+            <span id="sbEngine" class="mini-info-val mono">جاهز</span>
+          </div>
+          <div class="mini-info-row">
+            <span class="mini-info-label">المنفذ المحلي</span>
+            <span id="sbPorts" class="mini-info-val mono">127.0.0.1</span>
+          </div>
+          <div class="mini-info-row">
+            <span class="mini-info-label">الصلاحيات</span>
+            <span id="sbAdmin" class="mini-info-val">بدون مسؤول</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <!-- ══════════════════════════════════════════════════
+           PAGE 1: DASHBOARD (لوحة الاتصال)
+           ══════════════════════════════════════════════════ -->
+      <section id="page-dashboard" class="page active">
+        <!-- Hero Connection Card -->
+        <div id="heroCard" class="hero-card state-idle">
+          <div class="orb-stage">
+            <span class="orb-ring r1"></span>
+            <span class="orb-ring r2"></span>
+            <button id="btnPowerOrb" class="power-orb" title="اتصال / قطع الاتصال">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+                <line x1="12" y1="2" x2="12" y2="12"/>
+              </svg>
+              <span id="orbLabel" class="power-orb-sub">اتصال</span>
+            </button>
+          </div>
+
+          <div class="hero-info">
+            <div class="hero-status-line">
+              <h1 id="heroTitle" class="hero-state-title">غير متصل بالـ VPN</h1>
+              <span id="heroUptime" class="hero-uptime mono" style="display:none">00:00:00</span>
+              <span id="heroProtoPill" class="pill pill-sky" style="display:none">WireGuard</span>
+            </div>
+
+            <div class="hero-server-row">
+              <span id="heroFlag" class="svg-flag"></span>
+              <span id="heroServerName">اختر سيرفراً أو اضغط «أسرع سيرفر تلقائي»</span>
+            </div>
+
+            <div class="hero-metrics-grid">
+              <div class="metric-tile">
+                <div class="metric-label">عنوان الخروج (Exit IP)</div>
+                <div id="mExitIp" class="metric-val mono">—</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">الدولة / النقطة</div>
+                <div id="mExitCountry" class="metric-val">—</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">زمن الاستجابة</div>
+                <div id="mPing" class="metric-val mono">—</div>
+              </div>
+              <div class="metric-tile">
+                <div class="metric-label">جودة الاتصال</div>
+                <div id="mQuality" class="metric-val mono">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button id="btnFastestAuto" class="btn btn-primary">
+              <svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>أسرع سيرفر تلقائي</span>
+            </button>
+            <button id="btnGotoServers" class="btn">
+              <svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>اختيار دولة أخرى</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Speedometer + Routing Scope Switcher -->
+        <div class="dash-grid">
+          <!-- Speedometer Card -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <svg class="ui-ico" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>سرعة النفق وحركة البيانات</span>
+              </div>
+              <span id="speedStatusPill" class="pill">خامل</span>
+            </div>
+
+            <div class="speed-stats">
+              <div class="speed-box">
+                <div class="speed-box-label">↓ التحميل</div>
+                <div id="valDownSpeed" class="speed-box-val mono speed-down">0 KB/s</div>
+              </div>
+              <div class="speed-box">
+                <div class="speed-box-label">↑ الرفع</div>
+                <div id="valUpSpeed" class="speed-box-val mono speed-up">0 KB/s</div>
+              </div>
+              <div class="speed-box">
+                <div class="speed-box-label">∑ إجمالي الجلسة</div>
+                <div id="valSessionTotal" class="speed-box-val mono">0.0 MB</div>
+              </div>
+            </div>
+
+            <div class="sparkline-wrap">
+              <canvas id="speedCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Quick Routing Scope Switcher -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <svg class="ui-ico" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                <span>نطاق توجيه الـ VPN</span>
+              </div>
+              <button id="btnGotoAppsFromDash" class="btn btn-sm">إدارة البرامج</button>
+            </div>
+
+            <div class="scope-grid" id="dashScopeGrid">
+              <button class="scope-card active" data-mode="per_app">
+                <div class="scope-card-left">
+                  <span class="scope-ico"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+                  <div>
+                    <div class="scope-title">تطبيقات محددة فقط</div>
+                    <div class="scope-desc">توجيه برامجك المفتوحة المحددة فقط (مثل Chrome و Antigravity) عبر نفق TUN بدون إعادة فتحها</div>
+                  </div>
+                </div>
+                <span class="scope-check">✓</span>
+              </button>
+
+              <button class="scope-card" data-mode="system">
+                <div class="scope-card-left">
+                  <span class="scope-ico"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                  <div>
+                    <div class="scope-title">النظام كامل (ويندوز)</div>
+                    <div class="scope-desc">توجيه جميع المتصفحات والتطبيقات عبر الـ VPN</div>
+                  </div>
+                </div>
+                <span class="scope-check">✓</span>
+              </button>
+
+              <button class="scope-card" data-mode="exclude">
+                <div class="scope-card-left">
+                  <span class="scope-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></span>
+                  <div>
+                    <div class="scope-title">الكل ما عدا المحددة</div>
+                    <div class="scope-desc">استثناء تطبيقات مختارة من النفق (وضع TUN)</div>
+                  </div>
+                </div>
+                <span class="scope-check">✓</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Security Strip -->
+        <div class="security-strip">
+          <div class="sec-badge-card">
+            <div class="sec-badge-ico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+            <div>
+              <div class="sec-badge-title">WireGuard / V2Ray</div>
+              <div id="stripEngineSub" class="sec-badge-sub">نواة مزدوجة جاهزة</div>
+            </div>
+          </div>
+          <div class="sec-badge-card">
+            <div class="sec-badge-ico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div>
+            <div>
+              <div class="sec-badge-title">DPAPI مشفّر</div>
+              <div class="sec-badge-sub">مفاتيح محفوظة بأمان ويندوز</div>
+            </div>
+          </div>
+          <div class="sec-badge-card">
+            <div class="sec-badge-ico"><svg class="ui-ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+            <div>
+              <div class="sec-badge-title mono">محلي 127.0.0.1</div>
+              <div id="stripLoopbackSub" class="sec-badge-sub">غير مكشوف على الشبكة</div>
+            </div>
+          </div>
+          <div class="sec-badge-card">
+            <div class="sec-badge-ico"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <div>
+              <div class="sec-badge-title">حماية استعادة البروكسي</div>
+              <div class="sec-badge-sub">استرجاع تلقائي عند الإغلاق</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════
+           PAGE 2: SERVERS & COUNTRIES (السيرفرات والدول)
+           ══════════════════════════════════════════════════ -->
+      <section id="page-servers" class="page">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> السيرفرات والدول</h1>
+            <div class="page-subtitle">فحص تلقائي للسرعات وتجميع ذكي حسب الدولة للاتصال الفوري</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="probingPill" class="pill pill-amber" style="display:none">
+              <svg class="spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+              <span>جاري تحديث السرعات تلقائياً...</span>
+            </span>
+            <button id="btnRefreshProbes" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> تحديث الكل</button>
+            <button id="btnOpenOnboardingServers" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> دليل الإعداد</button>
+            <button id="btnQuickImportServers" class="btn btn-soft">＋ استيراد</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="search-box">
+            <span class="search-box-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input id="serverSearchInput" type="text" class="input" placeholder="ابحث باسم الدولة، السيرفر، أو البروتوكول...">
+          </div>
+          <div id="protoFilterPills" class="filter-pills">
+            <button class="filter-pill active" data-filter="all">الكل</button>
+            <button class="filter-pill" data-filter="proton">Proton</button>
+            <button class="filter-pill" data-filter="warp">WARP</button>
+            <button class="filter-pill" data-filter="v2ray">V2Ray / VLESS</button>
+            <button class="filter-pill" data-filter="fav">المفضلة</button>
+          </div>
+        </div>
+
+        <div id="countriesContainer" class="countries-list"></div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════
+           PAGE 3: PER-APP SPLIT TUNNELING (تقسيم التطبيقات)
+           ══════════════════════════════════════════════════ -->
+      <section id="page-apps" class="page">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تقسيم التطبيقات (Split Tunneling)</h1>
+            <div class="page-subtitle">توجيه تلقائي ومباشر لمتصفحاتك وبرامجك المفتوحة فعلياً على جهازك دون إعادة تشغيلها أو فتح نوافذ جديدة</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="appsAdminBadge" class="pill pill-green">خدمة TUN نشطة (بدون UAC)</span>
+            <button id="btnRelaunchAdmin" class="btn btn-sm btn-primary" style="display:none"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> تثبيت خدمة TUN (مرة واحدة)</button>
+          </div>
+        </div>
+
+        <div class="split-banner">
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <strong id="splitModeBannerTitle">وضع التطبيقات المحددة فقط — توجيه مباشر على مستوى نظام ويندوز (TUN)</strong>
+            <span id="splitModeBannerDesc" style="font-size:12.5px;color:var(--text-secondary);">فعّل المفتاح بجانب أي متصفح أو تطبيق (مثل Chrome أو Antigravity) ليمر اتصاله الحقيقي عبر الـ VPN مباشرة دون فتح نافذة جديدة، ويبقى باقي الجهاز مباشراً.</span>
+          </div>
+          <div id="appsModeSeg" class="segmented-bar">
+            <button class="seg-btn active" data-mode="per_app"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تطبيقات محددة فقط</button>
+            <button class="seg-btn" data-mode="system"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg> النظام كامل</button>
+            <button class="seg-btn" data-mode="exclude"><svg class="ui-ico sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> استثناء تطبيقات</button>
+          </div>
+        </div>
+
+        <div id="launchedAppsStrip" style="display:none;"></div>
+
+        <div class="toolbar-row">
+          <div class="search-box">
+            <span class="search-box-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input id="appSearchInput" type="text" class="input" placeholder="ابحث في جميع برامج الجهاز (Antigravity, Chrome, Firefox, Telegram, Adobe...)">
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="btnScanApps" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> تحديث قائمة البرامج</button>
+            <button id="btnPickAppExe" class="btn btn-primary">＋ إضافة تطبيق (.exe)</button>
+          </div>
+        </div>
+
+        <div id="appCatPills" class="filter-pills"></div>
+        <div id="appsGrid" class="apps-list"></div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════
+           PAGE 4: TIMER & DAILY SCHEDULE (المؤقت والجدولة)
+           ══════════════════════════════════════════════════ -->
+      <section id="page-timer" class="page">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg> المؤقت الذكي والجدولة اليومية</h1>
+            <div class="page-subtitle">تحكّم تلقائي بوقت تشغيل وإيقاف الـ VPN بدون أي تدخل يدوي</div>
+          </div>
+          <div id="timerModeSeg" class="segmented-bar">
+            <button class="seg-btn active" data-tmode="duration"><svg class="ui-ico sm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg> مؤقت سريع</button>
+            <button class="seg-btn" data-tmode="window"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> جدولة يومية</button>
+          </div>
+        </div>
+
+        <!-- Active Timer / Schedule Live Banner -->
+        <div id="activeTimerBanner" class="timer-hero-banner" style="display:none;">
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <span class="pill pill-amber">نشط الآن</span>
+              <strong id="activeTimerDesc" style="font-size:14.5px;">إيقاف تلقائي</strong>
+            </div>
+            <div id="activeTimerCountdown" class="timer-countdown-big mono">00:00:00</div>
+            <div id="activeTimerTrackWrap" class="timer-progress-track">
+              <div id="activeTimerBar" class="timer-progress-bar" style="width:100%;"></div>
+            </div>
+          </div>
+          <button id="btnCancelTimer" class="btn btn-danger">✕ إلغاء المؤقت</button>
+        </div>
+
+        <!-- Panel A: Quick Duration Timer -->
+        <div id="panelTimerDuration" class="card" style="display:flex;flex-direction:column;gap:18px;">
+          <div>
+            <div class="card-title" style="margin-bottom:10px;">اختر المدة السريعة</div>
+            <div id="presetGrid" class="preset-grid">
+              <button class="preset-card" data-mins="15"><div class="preset-val">15د</div><div class="preset-sub">جلسة سريعة</div></button>
+              <button class="preset-card active" data-mins="30"><div class="preset-val">30د</div><div class="preset-sub">نصف ساعة</div></button>
+              <button class="preset-card" data-mins="60"><div class="preset-val">1س</div><div class="preset-sub">ساعة كاملة</div></button>
+              <button class="preset-card" data-mins="120"><div class="preset-val">2س</div><div class="preset-sub">ساعتان</div></button>
+              <button class="preset-card" data-mins="240"><div class="preset-val">4س</div><div class="preset-sub">عمل مطوّل</div></button>
+            </div>
+          </div>
+
+          <div class="custom-hm-row">
+            <span style="font-weight:700;font-size:13.5px;">أو مدة مخصصة:</span>
+            <div class="hm-field">
+              <input id="inputTimerHours" type="number" min="0" max="24" value="0">
+              <span style="color:var(--text-secondary);font-size:12.5px;">ساعة</span>
+            </div>
+            <div class="hm-field">
+              <input id="inputTimerMins" type="number" min="0" max="59" value="30">
+              <span style="color:var(--text-secondary);font-size:12.5px;">دقيقة</span>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-subtle);">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-weight:700;font-size:13.5px;">سلوك المؤقت:</span>
+              <div id="timerActionSeg" class="segmented-bar">
+                <button class="seg-btn active" data-action="disconnect">تشغيل الآن وإيقاف تلقائي</button>
+                <button class="seg-btn" data-action="connect">تشغيل مؤجّل بعد المدة</button>
+              </div>
+              <select id="selectDurationServer" class="select" style="min-width:210px;"></select>
+            </div>
+            <button id="btnStartDurationTimer" class="btn btn-primary">تفعيل المؤقت</button>
+          </div>
+        </div>
+
+        <!-- Panel B: Daily Schedule -->
+        <div id="panelTimerWindow" class="card" style="display:none;flex-direction:column;gap:18px;">
+          <div class="timeline-card">
+            <div class="timeline-node">
+              <label for="inputSchedStart">تشغيل الـ VPN الساعة</label>
+              <input id="inputSchedStart" type="time" value="22:00">
+            </div>
+            <div class="timeline-arrow">
+              <span id="schedDurationHint">8 ساعات</span>
+              <div class="timeline-bar"></div>
+              <span>◀━━━</span>
+            </div>
+            <div class="timeline-node">
+              <label for="inputSchedEnd">إيقاف الـ VPN الساعة</label>
+              <input id="inputSchedEnd" type="time" value="06:00">
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;">
+            <div class="setting-row" style="border:none;padding:0;">
+              <div>
+                <div class="setting-title">تكرار يومياً</div>
+                <div class="setting-desc">تفعيل الجدولة تلقائياً كل يوم في نفس التوقيت</div>
+              </div>
+              <label class="ios-switch">
+                <input id="chkSchedDaily" type="checkbox" checked>
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <label for="selectSchedServer" style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">السيرفر المستخدم للجدولة</label>
+              <select id="selectSchedServer" class="select"></select>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;padding-top:10px;border-top:1px solid var(--border-subtle);">
+            <button id="btnSaveSchedule" class="btn btn-primary">حفظ وتفعيل الجدولة اليومية</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════
+           PAGE 5: SECURITY, SYRIA MODE & IMPORTS (الأمان والإعدادات)
+           ══════════════════════════════════════════════════ -->
+      <section id="page-security" class="page">
+        <div class="page-header">
+          <div class="page-title-wrap">
+            <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> الأمان، وضع مقاومة الحجب والاستيراد</h1>
+            <div class="page-subtitle">خيارات مقاومة الحجب، استيراد روابط V2Ray / WireGuard، وفحص تسرب الـ IP المباشر</div>
+          </div>
+          <button id="btnOpenOnboardingSec" class="btn btn-soft"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> دليل إضافة السيرفرات</button>
+        </div>
+
+        <div class="settings-grid">
+          <!-- Syria Anti-Censorship & Behavior Card -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> وضع سوريا ومقاومة الحجب</div>
+              <span class="pill pill-green">مُحسّن للـ DPI</span>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">تبديل تلقائي عند الانقطاع (Auto-Failover)</div>
+                <div class="setting-desc">الانتقال الفوري لأفضل سيرفر متاح عند ضعف أو توقف النفق</div>
+              </div>
+              <label class="ios-switch">
+                <input id="setAutoFailover" type="checkbox">
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">DNS مشفّر (DoH 1.1.1.1)</div>
+                <div class="setting-desc">منع حجب وتسميم استعلامات الـ DNS عبر HTTPS المشفّر</div>
+              </div>
+              <label class="ios-switch">
+                <input id="setDohEnabled" type="checkbox">
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">MTU 1280 للشبكات الضعيفة</div>
+                <div class="setting-desc">تقليل تقطّع الحزم وتحسين الاستقرار على شبكات ADSL و 4G</div>
+              </div>
+              <label class="ios-switch">
+                <input id="setLowMtu" type="checkbox">
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">وضع TUN على مستوى النظام</div>
+                <div class="setting-desc">توجيه كل بروتوكولات TCP/UDP عبر sing-box (عبر خدمة الخلفية بدون رسائل UAC)</div>
+              </div>
+              <label class="ios-switch">
+                <input id="setTunMode" type="checkbox">
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span>خدمة الخلفية (بدون رسائل موافقة ويندوز)</span>
+                  <span id="svcStatusBadge" class="pill pill-amber">غير مثبّتة</span>
+                </div>
+                <div class="setting-desc">تُثبّت مرة واحدة فقط لتشغيل درع VPN وتقسيم التطبيقات فوراً بدون نافذة UAC كل مرة</div>
+              </div>
+              <button id="btnServiceAction" class="btn btn-sm btn-primary" style="flex-shrink:0;">تثبيت الخدمة (مرة واحدة)</button>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">تصغير إلى شريط المهام عند الإغلاق</div>
+                <div class="setting-desc">إبقاء اتصال الـ VPN نشطاً في الخلفية عند الضغط على ✕</div>
+              </div>
+              <label class="ios-switch">
+                <input id="setMinimizeToTray" type="checkbox">
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Imports Card (V2Ray URIs + WARP + .conf) -->
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+            <div>
+              <div class="card-header">
+                <div class="card-title"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> استيراد السيرفرات والبروتوكولات</div>
+                <span class="pill pill-indigo">VLESS / WARP / WG</span>
+              </div>
+              <p style="font-size:12.5px;color:var(--text-secondary);">
+                الصق رابط <span class="mono">vless://</span> أو <span class="mono">trojan://</span> أو <span class="mono">ss://</span> أو <span class="mono">vmess://</span> (يمكنك لصق عدة روابط، رابط في كل سطر — مثالي لمواقع مثل <span class="mono">vpnserverhub.com</span>).
+              </p>
+              <textarea id="uriImportInput" class="input ltr mono" rows="4" style="width:100%;margin-top:10px;resize:vertical;" placeholder="vless://uuid@host:443?encryption=none&security=reality&sni=...#Syria-Fast"></textarea>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                <button id="btnImportUri" class="btn btn-primary">＋ استيراد الرابط / الروابط</button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border-subtle);padding-top:14px;display:flex;flex-direction:column;gap:9px;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--text-secondary);">إضافات سريعة بضغطة واحدة:</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;">
+                <button id="btnAddWarp" class="btn btn-soft"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg> إضافة Cloudflare WARP</button>
+                <button id="btnImportConfFiles" class="btn">＋ استيراد ملفات .conf</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Security Diagnostics Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> فحص الـ IP والأمان المباشر</div>
+            <button id="btnRunDiagnostics" class="btn btn-primary"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> فحص الـ IP والأمان</button>
+          </div>
+
+          <div class="diag-grid">
+            <div class="diag-box">
+              <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">الاتصال المباشر (بدون VPN)</div>
+              <div id="diagDirectIp" class="mono" style="font-size:16px;font-weight:800;">—</div>
+              <div id="diagDirectMeta" style="font-size:12px;color:var(--text-secondary);margin-top:3px;">اضغط «فحص الـ IP والأمان» للبدء</div>
+            </div>
+            <div class="diag-box">
+              <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:4px;">الاتصال عبر نفق الـ VPN</div>
+              <div id="diagVpnIp" class="mono" style="font-size:16px;font-weight:800;color:var(--accent-bright);">—</div>
+              <div id="diagVpnMeta" style="font-size:12px;color:var(--text-secondary);margin-top:3px;">يُظهر الـ IP والدولة الحقيقية للخروج</div>
+            </div>
+          </div>
+
+          <div id="diagChecklist" class="diag-checklist"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ═══ FIRST-LAUNCH / EMPTY-SERVERS INTERACTIVE SETUP GUIDE ═══ -->
+  <div id="onboardingOverlay" class="onboarding-overlay" role="dialog" aria-modal="true" aria-label="دليل إعداد السيرفرات">
+    <div class="ob-container">
+      <div class="ob-header">
+        <div class="ob-brand">
+          <div class="ob-emblem">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <div>
+            <div class="ob-title">إعداد سيرفرات درع VPN PRO</div>
+            <div class="ob-subtitle">أضف سيرفراتك المجانية خلال دقيقة واحدة — التصنيف حسب الدولة وفحص السرعة يعملان تلقائياً بمجرد الإرفاق</div>
+          </div>
+        </div>
+        <button id="btnObClose" class="btn">تخطي والدخول للتطبيق</button>
+      </div>
+
+      <!-- Appears immediately once >= 1 server is added -->
+      <div id="obReadyBar" class="ob-ready-bar">
+        <div class="ob-ready-left">
+          <span id="obReadyCount" class="pill pill-green">تمت إضافة 0 سيرفر</span>
+          <div id="obCountryChips" class="ob-country-chips"></div>
+        </div>
+        <button id="btnObEnterApp" class="btn btn-primary">ابدأ استخدام درع VPN الآن ←</button>
+      </div>
+
+      <div class="ob-grid">
+        <!-- Card 1: Proton VPN Multi-Country Step-by-Step + Drag & Drop -->
+        <div class="ob-card featured">
+          <div class="ob-card-head">
+            <div class="ob-card-title-wrap">
+              <div class="ob-card-ico">
+                <svg class="ui-ico lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              </div>
+              <div>
+                <div class="ob-card-title">Proton VPN — دول متعددة مجاناً (.conf)</div>
+                <div class="ob-card-sub">سويسرا، هولندا، أمريكا، اليابان، رومانيا، بولندا والمزيد بحسابك المجاني المستقل</div>
+              </div>
+            </div>
+            <span class="pill pill-green">موصى به للدول</span>
+          </div>
+
+          <div class="ob-steps">
+            <div class="ob-step">
+              <span class="ob-step-num">1</span>
+              <div class="ob-step-body">
+                <div class="ob-step-title">سجّل دخولك إلى لوحة Proton VPN (مجاني بدون بطاقة)</div>
+                <div class="ob-step-desc">كل مستخدم يحصل على مفاتيح مستقلة خاصة بحسابه حتى لا يتعارض الاتصال مع أي شخص آخر.</div>
+                <div class="ob-link-row">
+                  <button id="obBtnOpenProtonWg" class="btn btn-sm btn-primary">
+                    <svg class="ui-ico sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    فتح صفحة Proton WireGuard
+                  </button>
+                  <button id="obBtnOpenProtonSignup" class="btn btn-sm">إنشاء حساب مجاني ↗</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ob-step">
+              <span class="ob-step-num">2</span>
+              <div class="ob-step-body">
+                <div class="ob-step-title">أنشئ ملفات الإعداد للدول التي تريدها</div>
+                <div class="ob-step-desc">من صفحة <strong>Downloads ← WireGuard configuration</strong> اختر النظام <strong>Windows</strong>، ثم اختر أي سيرفر مجاني واضغط <strong>Create</strong> ثم <strong>Download</strong> (يمكنك تحميل عدة ملفات لدول مختلفة).</div>
+              </div>
+            </div>
+
+            <div class="ob-step">
+              <span class="ob-step-num">3</span>
+              <div class="ob-step-body">
+                <div class="ob-step-title">أرفق الملفات هنا أو افحص مجلد التنزيلات تلقائياً</div>
+                <div class="ob-step-desc">سيتعرّف درع VPN تلقائياً على اسم كل دولة وعلمها، ويصنّفها داخل مجموعات الدول ويفحص السرعة وجودة الاتصال بالخلفية فوراً.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="obDropZone" class="ob-dropzone">
+            <div class="ob-drop-ico">
+              <svg class="ui-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div>
+              <div class="ob-drop-title">اسحب ملفات WireGuard (<span class="mono">.conf</span>) وأفلتها هنا</div>
+              <div class="ob-drop-sub">يمكنك إرفاق ملف واحد أو 50 ملفاً دفعة واحدة — تُشفّر محلياً عبر Windows DPAPI</div>
+            </div>
+            <div class="ob-drop-actions">
+              <button id="obBtnPickConf" class="btn btn-primary">＋ إرفاق ملفات .conf</button>
+              <button id="obBtnScanDownloads" class="btn btn-soft">
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                استيراد من مجلد التنزيلات
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Right Column Stack (Cloudflare WARP + V2Ray URIs) -->
+        <div class="ob-col-stack">
+          <div class="ob-card">
+            <div class="ob-card-head">
+              <div class="ob-card-title-wrap">
+                <div class="ob-card-ico sky">
+                  <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                </div>
+                <div>
+                  <div class="ob-card-title">Cloudflare WARP — بضغطة زر</div>
+                  <div class="ob-card-sub">أسرع طريقة للبدء الفوري بدون إنشاء أي حساب</div>
+                </div>
+              </div>
+              <span class="pill pill-sky">بدون حساب</span>
+            </div>
+
+            <ul class="ob-benefits">
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>مجاني بالكامل بدون حدّ للبيانات وعلى شبكة Cloudflare العالمية المستقرة.</span>
+              </li>
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>يولّد مفتاح WireGuard جديد ومستقل خاص بجهازك تلقائياً عبر API الرسمي.</span>
+              </li>
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>جاهز للاتصال خلال 3 ثوانٍ — مثالي كخيار أساسي أو احتياطي دائم.</span>
+              </li>
+            </ul>
+
+            <button id="obBtnAddWarp" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px 14px;">
+              <svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              تفعيل Cloudflare WARP المجاني الآن
+            </button>
+          </div>
+
+          <div class="ob-card">
+            <div class="ob-card-head">
+              <div class="ob-card-title-wrap">
+                <div class="ob-card-ico indigo">
+                  <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                </div>
+                <div>
+                  <div class="ob-card-title">روابط V2Ray / VLESS / Trojan</div>
+                  <div class="ob-card-sub">اختياري — ممتاز لمقاومة الحجب الشديد (DPI / Reality)</div>
+                </div>
+              </div>
+              <span class="pill pill-indigo">مضاد للحجب</span>
+            </div>
+
+            <textarea id="obUriInput" class="input ltr mono" rows="2" style="width:100%;resize:none;" placeholder="vless://uuid@host:443?security=reality&sni=...#Server"></textarea>
+            <div style="display:flex;justify-content:flex-end;">
+              <button id="obBtnImportUri" class="btn btn-soft">＋ استيراد الرابط</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ob-trust-bar">
+        <span class="ob-trust-item">
+          <svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          تشفير محلي عبر Windows DPAPI
+        </span>
+        <span class="ob-trust-item">
+          <svg class="ui-ico sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/></svg>
+          كشف وتصنيف تلقائي للدول والسرعات
+        </span>
+        <span class="ob-trust-item">
+          <svg class="ui-ico sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          لا يتم إرسال مفاتيحك لأي خادم خارجي
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ CONFIRMATION MODAL ═══ -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div id="modalTitle" class="modal-title">تأكيد الإجراء</div>
+      <div id="modalBody" class="modal-body">هل أنت متأكد؟</div>
+      <div class="modal-actions">
+        <button id="btnModalCancel" class="btn">إلغاء</button>
+        <button id="btnModalConfirm" class="btn btn-danger">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TOAST STACK ═══ -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

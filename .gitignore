@@ -1,0 +1,23 @@
+# Dependencies & logs
+node_modules/
+*.log
+
+# NEVER commit personal VPN configs, private keys, vaults, or tokens
+*.conf
+*.key
+*.pem
+*.crt
+*.p12
+*.env
+.env*
+vault.json
+vault.json.tmp
+vpn.json
+vpn.json.tmp
+active.json
+service-token.txt
+*secret*
+
+# OS artifacts
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+{
+  "name": "deraa-vpn",
+  "version": "1.0.0",
+  "description": "درع VPN — Standalone Windows Multi-Protocol VPN & Per-App Split Tunneling Desktop App",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^35.1.5"
+  }
+}
