@@ -21,10 +21,28 @@ let shuttingDown = false;
 let shownTrayHint = false;
 
 function getIconPath() {
-  const ico = path.join(__dirname, '..', 'assets', 'icon.ico');
-  if (process.platform === 'win32' && fs.existsSync(ico)) return ico;
-  const png = path.join(__dirname, '..', 'assets', 'icon.png');
-  return fs.existsSync(png) ? png : '';
+  const candidates = [
+    path.join(process.resourcesPath || '', 'assets', 'icon.ico'),
+    path.join(path.dirname(process.execPath || ''), 'assets', 'icon.ico'),
+    path.join(__dirname, '..', 'assets', 'icon.ico'),
+    path.join(process.resourcesPath || '', 'assets', 'icon.png'),
+    path.join(path.dirname(process.execPath || ''), 'assets', 'icon.png'),
+    path.join(__dirname, '..', 'assets', 'icon.png')
+  ];
+  for (const p of candidates) {
+    if (p && fs.existsSync(p)) return p;
+  }
+  return '';
+}
+
+function getAppNativeImage() {
+  const iconPath = getIconPath();
+  if (!iconPath) return nativeImage.createEmpty();
+  try {
+    const img = nativeImage.createFromPath(iconPath);
+    if (img && !img.isEmpty()) return img;
+  } catch {}
+  return nativeImage.createEmpty();
 }
 
 function showMainWindow() {
@@ -43,13 +61,13 @@ function hideToTray() {
       const hasTimer = !!(engine.timer && engine.timer.enabled);
       const isConn = engine.status === 'connected' || engine.status === 'connecting';
       const content = isConn && hasTimer
-        ? 'اتصال الـ VPN والمؤقت ما زالا يعملان بالخلفية. اضغط على أيقونة الدرع بجانب الساعة لإعادة الفتح أو الإنهاء الكامل.'
+        ? 'اتصال الـ VPN والمؤقت ما زالا يعملان بالخلفية. اضغط على أيقونة VPN PRO بجانب الساعة لإعادة الفتح أو الإنهاء الكامل.'
         : isConn
-          ? 'اتصال الـ VPN ما زال نشطاً في الخلفية. اضغط على أيقونة الدرع بجانب الساعة للفتح أو الإيقاف.'
+          ? 'اتصال الـ VPN ما زال نشطاً في الخلفية. اضغط على أيقونة VPN PRO بجانب الساعة للفتح أو الإيقاف.'
           : hasTimer
-            ? 'المؤقت والجدولة ما زالا يعملان في الخلفية. اضغط على أيقونة الدرع بجانب الساعة للفتح في أي وقت.'
-            : 'درع VPN يعمل بالخلفية بجانب الساعة. اضغط على أيقونة الدرع لإعادة الفتح أو الإنهاء الكامل.';
-      tray.displayBalloon({ title: 'درع VPN PRO يعمل بالخلفية', content, iconType: 'info' });
+            ? 'المؤقت والجدولة ما زالا يعملان في الخلفية. اضغط على أيقونة VPN PRO بجانب الساعة للفتح في أي وقت.'
+            : 'VPN PRO يعمل بالخلفية بجانب الساعة. اضغط على أيقونة التطبيق لإعادة الفتح أو الإنهاء الكامل.';
+      tray.displayBalloon({ title: 'VPN PRO يعمل بالخلفية', content, iconType: 'info' });
     } catch {}
   }
 }
@@ -89,9 +107,9 @@ function updateTrayMenu(state) {
     }
   }
 
-  tray.setToolTip(`درع VPN PRO — ${statusText}${timerLine ? ' | ' + timerLine : ''}`);
+  tray.setToolTip(`VPN PRO — ${statusText}${timerLine ? ' | ' + timerLine : ''}`);
   const menuItems = [
-    { label: `درع VPN PRO — ${statusText}`, enabled: false }
+    { label: `VPN PRO — ${statusText}`, enabled: false }
   ];
   if (timerLine) {
     menuItems.push({ label: timerLine, enabled: false });
@@ -99,7 +117,7 @@ function updateTrayMenu(state) {
   menuItems.push(
     { type: 'separator' },
     {
-      label: 'فتح درع VPN PRO',
+      label: 'فتح VPN PRO',
       click: () => showMainWindow()
     },
     connected
@@ -132,15 +150,9 @@ function updateTrayMenu(state) {
 }
 
 function createTray() {
-  const iconPath = getIconPath();
-  let img;
-  if (iconPath) {
-    img = nativeImage.createFromPath(iconPath);
-    if (!iconPath.toLowerCase().endsWith('.ico')) {
-      img = img.resize({ width: 16, height: 16 });
-    }
-  } else {
-    img = nativeImage.createEmpty();
+  let img = getAppNativeImage();
+  if (!img.isEmpty()) {
+    img = img.resize({ width: 16, height: 16 });
   }
   tray = new Tray(img);
   tray.on('click', () => showMainWindow());
@@ -149,7 +161,7 @@ function createTray() {
 }
 
 function createWindow() {
-  const iconPath = getIconPath();
+  const iconImg = getAppNativeImage();
   mainWindow = new BrowserWindow({
     width: 1220,
     height: 780,
@@ -158,8 +170,8 @@ function createWindow() {
     frame: false,
     show: false,
     backgroundColor: '#0b1120',
-    title: 'درع VPN',
-    ...(iconPath ? { icon: iconPath } : {}),
+    title: 'VPN PRO',
+    ...(!iconImg.isEmpty() ? { icon: iconImg } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

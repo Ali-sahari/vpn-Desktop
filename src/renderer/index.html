@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';">
-  <title>درع VPN — حماية وتقسيم التطبيقات</title>
+  <title>VPN PRO — حماية وتقسيم التطبيقات</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -12,10 +12,10 @@
   <header class="titlebar">
     <div class="titlebar-brand">
       <div class="brand-logo">
-        <img src="../../assets/icon.png" alt="درع VPN">
+        <img src="../../assets/icon.png" alt="VPN PRO">
       </div>
       <div class="brand-name">
-        <span>درع VPN</span>
+        <span>VPN</span>
         <span class="brand-tag">PRO</span>
       </div>
     </div>
@@ -98,23 +98,6 @@
             <span id="sbAdmin" class="mini-info-val">بدون مسؤول</span>
           </div>
         </div>
-
-        <footer class="dev-footer-card" aria-label="حقوق التطوير والتواصل">
-          <div class="dev-footer-line">
-            <span>تم تطويره من قبل</span>
-            <button type="button" class="dev-name-link" data-dev-contact="1" title="اضغط للتواصل مع علي سحاري عبر واتساب">علي سحاري</button>
-          </div>
-          <div class="dev-wa-list">
-            <button type="button" class="dev-wa-pill" data-open-url="https://wa.me/963983306223" title="تواصل واتساب (سوريا)">
-              <span class="dev-wa-ico" aria-hidden="true">📞</span>
-              <span dir="ltr" class="mono">+963 983 306 223</span>
-            </button>
-            <button type="button" class="dev-wa-pill" data-open-url="https://wa.me/97439941798" title="تواصل واتساب (قطر)">
-              <span class="dev-wa-ico" aria-hidden="true">📞</span>
-              <span dir="ltr" class="mono">+974 3994 1798</span>
-            </button>
-          </div>
-        </footer>
       </div>
     </aside>
 
@@ -556,7 +539,7 @@
                   <span>خدمة الخلفية (بدون رسائل موافقة ويندوز)</span>
                   <span id="svcStatusBadge" class="pill pill-amber">غير مثبّتة</span>
                 </div>
-                <div class="setting-desc">تُثبّت مرة واحدة فقط لتشغيل درع VPN وتقسيم التطبيقات فوراً بدون نافذة UAC كل مرة</div>
+                <div class="setting-desc">تُثبّت مرة واحدة فقط لتشغيل VPN PRO وتقسيم التطبيقات فوراً بدون نافذة UAC كل مرة</div>
               </div>
               <button id="btnServiceAction" class="btn btn-sm btn-primary" style="flex-shrink:0;">تثبيت الخدمة (مرة واحدة)</button>
             </div>
@@ -629,16 +612,30 @@
     </main>
   </div>
 
+  <!-- ═══ ALWAYS-VISIBLE DEVELOPER FOOTER BAR ═══ -->
+  <footer class="app-bottom-footer" aria-label="حقوق التطوير والتواصل">
+    <div class="app-footer-inner">
+      <span class="app-footer-credit">
+        تم تطويره من قبل
+        <button type="button" class="dev-name-link" data-dev-contact="1" title="اضغط للتواصل مع علي سحاري عبر واتساب">علي سحاري</button>
+      </span>
+      <span class="dev-sep">•</span>
+      <span class="dev-wa-label">للتواصل عبر واتساب:</span>
+      <button type="button" class="dev-wa-inline" data-open-url="https://wa.me/963983306223" title="فتح واتساب (سوريا)">📞 <span dir="ltr" class="mono">+963 983 306 223</span></button>
+      <button type="button" class="dev-wa-inline" data-open-url="https://wa.me/97439941798" title="فتح واتساب (قطر)">📞 <span dir="ltr" class="mono">+974 3994 1798</span></button>
+    </div>
+  </footer>
+
   <!-- ═══ FIRST-LAUNCH / EMPTY-SERVERS INTERACTIVE SETUP GUIDE ═══ -->
   <div id="onboardingOverlay" class="onboarding-overlay" role="dialog" aria-modal="true" aria-label="دليل إعداد السيرفرات">
     <div class="ob-container">
       <div class="ob-header">
         <div class="ob-brand">
           <div class="ob-emblem">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <img src="../../assets/icon.png" alt="VPN PRO" style="width:32px;height:32px;border-radius:8px;display:block;">
           </div>
           <div>
-            <div class="ob-title">أهلاً بك في درع VPN PRO</div>
+            <div class="ob-title">أهلاً بك في VPN PRO</div>
             <div class="ob-subtitle">حتى يشتغل معك الـ VPN تحتاج لإضافة سيرفر واحد على الأقل — اختر الطريقة الأسهل لك من الخيارات بالأسفل:</div>
           </div>
         </div>

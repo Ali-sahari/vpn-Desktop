@@ -1,13 +1,65 @@
 {
-  "name": "deraa-vpn",
+  "name": "vpn-pro",
   "version": "1.0.0",
-  "description": "درع VPN — Standalone Windows Multi-Protocol VPN & Per-App Split Tunneling Desktop App",
+  "description": "VPN PRO — Standalone Windows Multi-Protocol VPN & Per-App Split Tunneling Desktop App",
   "main": "src/main.js",
   "private": true,
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64"
   },
   "devDependencies": {
-    "electron": "^35.1.5"
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.alisahari.vpnpro",
+    "productName": "VPN PRO",
+    "copyright": "Developed by Ali Sahari",
+    "directories": {
+      "output": "dist_installer"
+    },
+    "files": [
+      "package.json",
+      "src/**/*",
+      "!src/service/*.cs",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin",
+        "to": "bin"
+      },
+      {
+        "from": "assets",
+        "to": "assets"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "artifactName": "VPN-PRO-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VPN PRO",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

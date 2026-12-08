@@ -1,5 +1,6 @@
-# Dependencies & logs
+# Dependencies, build outputs & logs
 node_modules/
+dist_installer/
 *.log
 
 # NEVER commit personal VPN configs, private keys, vaults, or tokens

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   درع VPN — Commercial-Grade Arabic RTL Windows Desktop UI
+   VPN PRO — Commercial-Grade Arabic RTL Windows Desktop UI
    Inspired by Mullvad, Proton VPN, Tailscale & Clash Verge
    ═══════════════════════════════════════════════════════════════════════ */
 
@@ -309,9 +309,39 @@ input, textarea, select, button {
 
 /* ═══ MAIN APP SHELL ═══ */
 .app-shell {
-  height: calc(100vh - var(--titlebar-h));
+  height: calc(100vh - var(--titlebar-h) - 38px);
   display: flex;
   background: var(--bg-shell);
+}
+
+/* ═══ ALWAYS-VISIBLE BOTTOM DEVELOPER FOOTER BAR ═══ */
+.app-bottom-footer {
+  height: 38px;
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  z-index: 20;
+}
+
+.app-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.app-footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
 }
 
 /* ═══ SIDEBAR NAVIGATION ═══ */
