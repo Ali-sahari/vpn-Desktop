@@ -342,18 +342,20 @@
     if (!overlay) return;
     const profiles = s.profiles || [];
 
-    // Auto-open on first launch when user has 0 servers (after engine init finishes)
-    if (s.ready && profiles.length === 0 && !onboardingDismissed && !onboardingAutoShown) {
+    // Mandatory onboarding whenever 0 servers exist (cannot skip until >= 1 server is added)
+    if (s.ready && profiles.length === 0) {
+      onboardingDismissed = false;
       onboardingAutoShown = true;
     }
 
-    const shouldShow = onboardingManualOpen || (onboardingAutoShown && !onboardingDismissed);
+    const shouldShow = (s.ready && profiles.length === 0) || onboardingManualOpen || (onboardingAutoShown && !onboardingDismissed);
     overlay.classList.toggle('open', shouldShow);
     if (!shouldShow) return;
 
     const closeBtn = $('btnObClose');
     if (closeBtn) {
-      closeBtn.textContent = profiles.length > 0 ? 'إغلاق الدليل' : 'تخطي والدخول للتطبيق';
+      closeBtn.style.display = profiles.length > 0 ? 'inline-flex' : 'none';
+      closeBtn.textContent = 'إغلاق الدليل';
     }
 
     const readyBar = $('obReadyBar');
@@ -1073,6 +1075,10 @@
     if ($('btnOpenOnboardingSec')) $('btnOpenOnboardingSec').addEventListener('click', openOnboardingGuide);
 
     const closeOnboardingGuide = (gotoServers = false) => {
+      if (!appState || !(appState.profiles || []).length) {
+        showToast('أضف سيرفراً واحداً على الأقل (Proton VPN أو Cloudflare WARP) قبل الدخول للتطبيق', 'warn');
+        return;
+      }
       onboardingManualOpen = false;
       onboardingDismissed = true;
       if ($('onboardingOverlay')) $('onboardingOverlay').classList.remove('open');
