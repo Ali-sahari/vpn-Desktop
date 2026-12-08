@@ -50,8 +50,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
+      "installerLanguages": [
+        "ar"
+      ],
+      "language": "1025",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "VPN PRO",
