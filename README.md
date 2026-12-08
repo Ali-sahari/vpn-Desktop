@@ -28,7 +28,7 @@
 1. **تحميل المستودع (مع Git LFS لتنزيل الملفات التنفيذية):**
    ```bash
    git lfs install
-   git clone https://github.com/Ali-sahari/vpn.git
+   git clone https://github.com/Ali-sahari/vpn-Desktop.git
    ```
 2. **التشغيل المباشر (Windows):** دبل كليك على `deraa-vpn.exe` (يفتح بدون نافذة UAC).
 3. **إعداد السيرفرات عند أول دخول:**
