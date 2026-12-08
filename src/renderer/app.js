@@ -1667,6 +1667,26 @@
     window.addEventListener('resize', () => {
       if (currentPage === 'dashboard') drawSparkline();
     });
+
+    // Developer footer WhatsApp contact links & modal
+    const devModal = $('devContactModal');
+    const closeDevModal = () => devModal && devModal.classList.remove('open');
+    document.querySelectorAll('[data-dev-contact]').forEach((el) => {
+      el.addEventListener('click', () => devModal && devModal.classList.add('open'));
+    });
+    document.querySelectorAll('[data-open-url]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const url = el.getAttribute('data-open-url');
+        if (url && api) api.openExternal(url);
+        closeDevModal();
+      });
+    });
+    if ($('btnDevModalClose')) $('btnDevModalClose').addEventListener('click', closeDevModal);
+    if (devModal) {
+      devModal.addEventListener('click', (e) => {
+        if (e.target === devModal) closeDevModal();
+      });
+    }
   }
 
   // ═══ INITIALIZATION ═══
