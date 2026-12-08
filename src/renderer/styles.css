@@ -2200,6 +2200,13 @@ input, textarea, select, button {
   transform: scale(1.01);
 }
 
+#secImportDropArea.drag-over {
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 6px;
+}
+
 .ob-drop-ico {
   width: 36px;
   height: 36px;

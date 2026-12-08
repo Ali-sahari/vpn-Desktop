@@ -7,6 +7,7 @@ const net = require('net');
 const http = require('http');
 const tls = require('tls');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const EventEmitter = require('events');
 const { spawn, execFile, execFileSync } = require('child_process');
 const { app, safeStorage, net: electronNet } = require('electron');
@@ -415,6 +416,60 @@ function createMeterRelay(listenPort, targetPort, onTx, onRx) {
   });
 }
 
+function extractConfsFromZip(buf) {
+  const results = [];
+  if (!Buffer.isBuffer(buf) || buf.length < 22 || buf.length > 15 * 1024 * 1024) return results;
+  // Locate End of Central Directory (EOCD: 0x06054b50)
+  let eocd = -1;
+  const minOff = Math.max(0, buf.length - 65557);
+  for (let i = buf.length - 22; i >= minOff; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return results;
+  const totalEntries = Math.min(buf.readUInt16LE(eocd + 10), 250);
+  let cdOff = buf.readUInt32LE(eocd + 16);
+
+  for (let idx = 0; idx < totalEntries && results.length < 150; idx++) {
+    if (cdOff + 46 > buf.length || buf.readUInt32LE(cdOff) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(cdOff + 10);
+    const compSize = buf.readUInt32LE(cdOff + 20);
+    const uncompSize = buf.readUInt32LE(cdOff + 24);
+    const nameLen = buf.readUInt16LE(cdOff + 28);
+    const extraLen = buf.readUInt16LE(cdOff + 30);
+    const commentLen = buf.readUInt16LE(cdOff + 32);
+    const localOff = buf.readUInt32LE(cdOff + 42);
+    const entryName = buf.slice(cdOff + 46, cdOff + 46 + nameLen).toString('utf8');
+    cdOff += 46 + nameLen + extraLen + commentLen;
+
+    if (!entryName || entryName.endsWith('/') || entryName.includes('__MACOSX/')) continue;
+    if (!/\.conf$/i.test(entryName)) continue;
+    if (uncompSize <= 0 || uncompSize > 65536 || compSize > 65536) continue;
+    if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50) continue;
+
+    const lNameLen = buf.readUInt16LE(localOff + 26);
+    const lExtraLen = buf.readUInt16LE(localOff + 28);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    if (dataStart + compSize > buf.length) continue;
+
+    const compBuf = buf.slice(dataStart, dataStart + compSize);
+    try {
+      let rawBuf;
+      if (method === 0) {
+        rawBuf = compBuf;
+      } else if (method === 8) {
+        rawBuf = zlib.inflateRawSync(compBuf, { maxOutputLength: 65536 });
+      } else {
+        continue;
+      }
+      const text = rawBuf.toString('utf8');
+      if (/\[Interface\]/i.test(text) && /\[Peer\]/i.test(text)) {
+        results.push({ name: path.basename(entryName), content: text });
+      }
+    } catch {}
+  }
+  return results;
+}
+
 class VpnEngine extends EventEmitter {
   constructor() {
     super();
@@ -737,17 +792,36 @@ class VpnEngine extends EventEmitter {
     const errors = [];
     let skipped = 0;
     const existing = new Set(this.profiles.map(p => p.endpoint.toLowerCase()));
-    for (const fp of Array.isArray(filePaths) ? filePaths : []) {
+    const addRaw = (rawText, baseName) => {
       try {
-        const raw = fs.readFileSync(String(fp), 'utf8');
-        const prof = parseWireGuardConf(raw, path.basename(String(fp)));
+        const prof = parseWireGuardConf(rawText, baseName);
         const key = prof.endpoint.toLowerCase();
-        if (existing.has(key)) { skipped++; continue; }
+        if (existing.has(key)) { skipped++; return; }
         existing.add(key);
         this.profiles.push(prof);
         added.push(this._publicProfile(prof));
       } catch (e) {
-        errors.push(`${path.basename(String(fp))}: ${e.message}`);
+        errors.push(`${baseName}: ${e.message}`);
+      }
+    };
+
+    for (const fp of Array.isArray(filePaths) ? filePaths.slice(0, 200) : []) {
+      const pStr = String(fp || '');
+      const base = path.basename(pStr);
+      try {
+        if (/\.zip$/i.test(pStr)) {
+          const entries = extractConfsFromZip(fs.readFileSync(pStr));
+          if (!entries.length) {
+            errors.push(`${base}: لم يتم العثور على ملفات WireGuard (.conf) صالحة داخل الأرشيف.`);
+          } else {
+            for (const entry of entries) addRaw(entry.content, entry.name);
+          }
+        } else {
+          const raw = fs.readFileSync(pStr, 'utf8');
+          addRaw(raw, base);
+        }
+      } catch (e) {
+        errors.push(`${base}: ${e.message}`);
       }
     }
     if (added.length > 0) {
@@ -755,7 +829,8 @@ class VpnEngine extends EventEmitter {
       this.emitState();
       this.autoProbe(false).catch(() => {});
     }
-    return { added, skipped, errors };
+    const countriesCount = new Set(added.map(p => p.code || 'ZZ')).size;
+    return { added, skipped, errors, countriesCount };
   }
 
   importConfTexts(items) {
@@ -763,18 +838,36 @@ class VpnEngine extends EventEmitter {
     const errors = [];
     let skipped = 0;
     const existing = new Set(this.profiles.map(p => p.endpoint.toLowerCase()));
-    for (const item of Array.isArray(items) ? items.slice(0, 100) : []) {
-      const name = cleanText(item && item.name ? item.name : 'wireguard.conf', 96);
-      const raw = String(item && item.content ? item.content : '').slice(0, 65536);
+    const addRaw = (rawText, baseName) => {
       try {
-        const prof = parseWireGuardConf(raw, name);
+        const prof = parseWireGuardConf(rawText, baseName);
         const key = prof.endpoint.toLowerCase();
-        if (existing.has(key)) { skipped++; continue; }
+        if (existing.has(key)) { skipped++; return; }
         existing.add(key);
         this.profiles.push(prof);
         added.push(this._publicProfile(prof));
       } catch (e) {
-        errors.push(`${name}: ${e.message}`);
+        errors.push(`${baseName}: ${e.message}`);
+      }
+    };
+
+    for (const item of Array.isArray(items) ? items.slice(0, 150) : []) {
+      const name = cleanText(item && item.name ? item.name : 'wireguard.conf', 96);
+      if (item && item.zipB64) {
+        try {
+          const zipBuf = Buffer.from(String(item.zipB64), 'base64');
+          const entries = extractConfsFromZip(zipBuf);
+          if (!entries.length) {
+            errors.push(`${name}: لم يتم العثور على ملفات .conf داخل الأرشيف.`);
+          } else {
+            for (const entry of entries) addRaw(entry.content, entry.name);
+          }
+        } catch (e) {
+          errors.push(`${name}: ${e.message}`);
+        }
+      } else {
+        const raw = String(item && item.content ? item.content : '').slice(0, 65536);
+        addRaw(raw, name);
       }
     }
     if (added.length > 0) {
@@ -782,7 +875,37 @@ class VpnEngine extends EventEmitter {
       this.emitState();
       this.autoProbe(false).catch(() => {});
     }
-    return { added, skipped, errors };
+    const countriesCount = new Set(added.map(p => p.code || 'ZZ')).size;
+    return { added, skipped, errors, countriesCount };
+  }
+
+  importFolder(dirPath) {
+    const collected = [];
+    const walk = (dir, depth) => {
+      if (depth > 2 || collected.length >= 200) return;
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const ent of entries) {
+        if (collected.length >= 200) break;
+        const full = path.join(dir, ent.name);
+        if (ent.isDirectory()) {
+          if (!ent.name.startsWith('.')) walk(full, depth + 1);
+        } else if (ent.isFile() && /\.(conf|zip)$/i.test(ent.name)) {
+          try {
+            const st = fs.statSync(full);
+            if (/\.conf$/i.test(ent.name) && st.size <= 65536) {
+              const head = fs.readFileSync(full, 'utf8');
+              if (/\[Interface\]/i.test(head) && /\[Peer\]/i.test(head)) collected.push(full);
+            } else if (/\.zip$/i.test(ent.name) && st.size <= 15 * 1024 * 1024) {
+              collected.push(full);
+            }
+          } catch {}
+        }
+      }
+    };
+    if (dirPath && fs.existsSync(dirPath)) walk(String(dirPath), 0);
+    if (!collected.length) return { added: [], skipped: 0, errors: [], scanned: 0, countriesCount: 0 };
+    return { ...this.importConfPaths(collected), scanned: collected.length };
   }
 
   scanDownloadsConfs() {

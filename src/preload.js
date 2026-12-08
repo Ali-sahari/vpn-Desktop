@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('vpnApi', {
 
   // Servers / Imports
   importFiles: () => ipcRenderer.invoke('vpn:importFiles'),
+  importFolder: () => ipcRenderer.invoke('vpn:importFolder'),
   importConfTexts: (items) => ipcRenderer.invoke('vpn:importConfTexts', items),
   scanDownloads: () => ipcRenderer.invoke('vpn:scanDownloads'),
   importUri: (uriText) => ipcRenderer.invoke('vpn:importUri', uriText),

@@ -1096,18 +1096,83 @@
       $('obBtnOpenProtonSignup').addEventListener('click', () => api && api.openExternal('https://account.proton.me/signup?plan=free'));
     }
 
+    const formatImportToast = (res, sourceLabel = '') => {
+      const addedCount = Array.isArray(res?.added) ? res.added.length : Number(res?.added || 0);
+      const cCount = Number(res?.countriesCount || 0);
+      if (addedCount > 0) {
+        const countryNote = cCount > 1 ? ` من ${cCount} دول` : '';
+        const skipNote = res?.skipped ? ` (تخطّي ${res.skipped} مكرر)` : '';
+        showToast(`تم استيراد ${addedCount} سيرفر${countryNote}${sourceLabel ? ' ' + sourceLabel : ''} وتصنيفها تلقائياً${skipNote}`, 'success');
+      } else if (res?.skipped > 0) {
+        showToast(`جميع الملفات المختارة موجودة مسبقاً (${res.skipped})`, 'info');
+      } else if (res?.error && !res?.canceled) {
+        showToast(res.error, 'error');
+      } else if (!res?.canceled) {
+        showToast('لم يتم العثور على ملفات WireGuard (.conf) جديدة صالحة', 'warn');
+      }
+    };
+
+    const handleBatchDropFiles = async (fileList) => {
+      if (!api) return;
+      const files = Array.from(fileList || []).filter((f) => /\.(conf|zip)$/i.test(f.name));
+      if (!files.length) {
+        showToast('يرجى إفلات ملفات WireGuard (.conf) أو أرشيف (.zip) فقط', 'warn');
+        return;
+      }
+      const items = [];
+      for (const f of files.slice(0, 150)) {
+        try {
+          if (/\.zip$/i.test(f.name)) {
+            const ab = await f.arrayBuffer();
+            const bytes = new Uint8Array(ab);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 8192) {
+              bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            }
+            items.push({ name: f.name, zipB64: btoa(bin) });
+          } else {
+            items.push({ name: f.name, content: await f.text() });
+          }
+        } catch {}
+      }
+      const res = await api.importConfTexts(items);
+      if (res?.state) renderState(res.state);
+      formatImportToast(res);
+    };
+
+    const bindDropTarget = (el) => {
+      if (!el) return;
+      const stopEv = (e) => { e.preventDefault(); e.stopPropagation(); };
+      ['dragenter', 'dragover'].forEach((evName) => {
+        el.addEventListener(evName, (e) => {
+          stopEv(e);
+          el.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evName) => {
+        el.addEventListener(evName, (e) => {
+          stopEv(e);
+          el.classList.remove('drag-over');
+        });
+      });
+      el.addEventListener('drop', (e) => handleBatchDropFiles(e.dataTransfer?.files));
+    };
+
     if ($('obBtnPickConf')) {
       $('obBtnPickConf').addEventListener('click', async () => {
         if (!api) return;
         const res = await api.importFiles();
         if (res?.state) renderState(res.state);
-        if (res?.ok) {
-          const addedCount = Array.isArray(res.added) ? res.added.length : Number(res.added || 0);
-          if (addedCount > 0) showToast(`تم إرفاق وتصنيف ${addedCount} ملف WireGuard تلقائياً`, 'success');
-          else if (res.skipped) showToast(`الملفات المختارة موجودة مسبقاً (${res.skipped})`, 'info');
-        } else if (res?.error && !res?.canceled) {
-          showToast(res.error, 'error');
-        }
+        formatImportToast(res);
+      });
+    }
+
+    if ($('obBtnPickFolder')) {
+      $('obBtnPickFolder').addEventListener('click', async () => {
+        if (!api) return;
+        const res = await api.importFolder();
+        if (res?.state) renderState(res.state);
+        formatImportToast(res, 'من المجلد');
       });
     }
 
@@ -1119,61 +1184,15 @@
         try {
           const res = await api.scanDownloads();
           if (res?.state) renderState(res.state);
-          const addedCount = Array.isArray(res?.added) ? res.added.length : 0;
-          if (addedCount > 0) {
-            showToast(`تم استيراد ${addedCount} سيرفر من مجلد التنزيلات وتصنيفها تلقائياً`, 'success');
-          } else if (res?.skipped > 0) {
-            showToast(`جميع ملفات .conf في التنزيلات مضافة مسبقاً (${res.skipped})`, 'info');
-          } else {
-            showToast('لم يتم العثور على ملفات WireGuard (.conf) جديدة في مجلد التنزيلات', 'warn');
-          }
+          formatImportToast(res, 'من التنزيلات');
         } finally {
           btn.disabled = false;
         }
       });
     }
 
-    // Drag & Drop .conf files directly into onboarding drop zone
-    const obDropZone = $('obDropZone');
-    if (obDropZone) {
-      const stopEv = (e) => { e.preventDefault(); e.stopPropagation(); };
-      ['dragenter', 'dragover'].forEach((evName) => {
-        obDropZone.addEventListener(evName, (e) => {
-          stopEv(e);
-          obDropZone.classList.add('drag-over');
-        });
-      });
-      ['dragleave', 'drop'].forEach((evName) => {
-        obDropZone.addEventListener(evName, (e) => {
-          stopEv(e);
-          obDropZone.classList.remove('drag-over');
-        });
-      });
-      obDropZone.addEventListener('drop', async (e) => {
-        if (!api) return;
-        const files = Array.from(e.dataTransfer?.files || []).filter((f) => /\.conf$/i.test(f.name));
-        if (!files.length) {
-          showToast('يرجى إفلات ملفات إعداد WireGuard بامتداد .conf فقط', 'warn');
-          return;
-        }
-        const items = [];
-        for (const f of files.slice(0, 100)) {
-          try {
-            items.push({ name: f.name, content: await f.text() });
-          } catch {}
-        }
-        const res = await api.importConfTexts(items);
-        if (res?.state) renderState(res.state);
-        const addedCount = Array.isArray(res?.added) ? res.added.length : 0;
-        if (addedCount > 0) {
-          showToast(`تم إرفاق وتصنيف ${addedCount} سيرفر بنجاح`, 'success');
-        } else if (res?.skipped > 0) {
-          showToast(`الملفات المُفلتة موجودة مسبقاً (${res.skipped})`, 'info');
-        } else {
-          showToast(res?.error || 'تعذّر قراءة ملفات .conf المُفلتة', 'error');
-        }
-      });
-    }
+    bindDropTarget($('obDropZone'));
+    bindDropTarget($('secImportDropArea'));
 
     if ($('obBtnAddWarp')) {
       $('obBtnAddWarp').addEventListener('click', async () => {
@@ -1589,14 +1608,17 @@
       if (!api) return;
       const res = await api.importFiles();
       if (res?.state) renderState(res.state);
-      if (res?.ok) {
-        const added = Array.isArray(res.added) ? res.added.length : Number(res.added || 0);
-        if (added > 0) showToast(`تم استيراد ${added} ملف WireGuard بنجاح`, 'success');
-        else if (res.skipped) showToast(`الملفات المختارة موجودة مسبقاً (${res.skipped})`, 'info');
-      } else if (res?.error) {
-        showToast(res.error, 'error');
-      }
+      formatImportToast(res);
     });
+
+    if ($('btnImportFolder')) {
+      $('btnImportFolder').addEventListener('click', async () => {
+        if (!api) return;
+        const res = await api.importFolder();
+        if (res?.state) renderState(res.state);
+        formatImportToast(res, 'من المجلد');
+      });
+    }
 
     // Security Diagnostics
     $('btnRunDiagnostics').addEventListener('click', async () => {

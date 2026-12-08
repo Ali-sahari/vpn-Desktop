@@ -300,9 +300,13 @@ function registerIpc() {
   handle('vpn:importFiles', async () => {
     try {
       const pick = await dialog.showOpenDialog(mainWindow, {
-        title: 'استيراد ملفات WireGuard (.conf)',
+        title: 'اختر ملفاً أو عدة ملفات WireGuard (.conf أو .zip) دفعة واحدة — اضغط Ctrl+A لتحديد الكل',
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'WireGuard Config', extensions: ['conf'] }]
+        filters: [
+          { name: 'WireGuard Configs & ZIP (.conf, .zip)', extensions: ['conf', 'zip'] },
+          { name: 'WireGuard Config (.conf)', extensions: ['conf'] },
+          { name: 'ZIP Archive (.zip)', extensions: ['zip'] }
+        ]
       });
       if (pick.canceled || !pick.filePaths.length) {
         return { ok: false, canceled: true, state: engine.getView() };
@@ -311,6 +315,22 @@ function registerIpc() {
       return { ok: true, ...res, state: engine.getView() };
     } catch (e) {
       return { ok: false, error: e.message || 'فشل الاستيراد.', state: engine.getView() };
+    }
+  });
+
+  handle('vpn:importFolder', async () => {
+    try {
+      const pick = await dialog.showOpenDialog(mainWindow, {
+        title: 'اختر مجلداً يحتوي على ملفات WireGuard (.conf أو .zip) لاستيرادها كلها دفعة واحدة',
+        properties: ['openDirectory']
+      });
+      if (pick.canceled || !pick.filePaths.length) {
+        return { ok: false, canceled: true, state: engine.getView() };
+      }
+      const res = engine.importFolder(pick.filePaths[0]);
+      return { ok: true, ...res, state: engine.getView() };
+    } catch (e) {
+      return { ok: false, error: e.message || 'فشل استيراد المجلد.', state: engine.getView() };
     }
   });
 
