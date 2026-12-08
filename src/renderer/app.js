@@ -389,8 +389,8 @@
     const warpBtn = $('obBtnAddWarp');
     if (warpBtn && !warpBtn.disabled) {
       warpBtn.innerHTML = hasWarp
-        ? '<svg class="ui-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> تم تفعيل Cloudflare WARP (إضافة مفتاح آخر)'
-        : '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> تفعيل Cloudflare WARP المجاني الآن';
+        ? '<svg class="ui-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> تم تجهيز Cloudflare WARP بنجاح (إضافة نسخة أخرى)'
+        : '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> شغّل Cloudflare WARP المجاني الآن';
     }
   }
 
@@ -1174,7 +1174,7 @@
         if (!api) return;
         const btn = $('obBtnAddWarp');
         btn.disabled = true;
-        btn.textContent = 'جاري توليد مفتاح Cloudflare WARP المستقل...';
+        btn.textContent = 'جاري تجهيز Cloudflare WARP الخاص بك...';
         try {
           const res = await api.addWarp();
           if (res?.state) renderState(res.state);
