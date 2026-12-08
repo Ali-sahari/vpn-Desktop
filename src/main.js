@@ -18,10 +18,40 @@ let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 let shuttingDown = false;
+let shownTrayHint = false;
 
 function getIconPath() {
-  const p = path.join(__dirname, '..', 'assets', 'icon.png');
-  return fs.existsSync(p) ? p : '';
+  const ico = path.join(__dirname, '..', 'assets', 'icon.ico');
+  if (process.platform === 'win32' && fs.existsSync(ico)) return ico;
+  const png = path.join(__dirname, '..', 'assets', 'icon.png');
+  return fs.existsSync(png) ? png : '';
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function hideToTray() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.hide();
+  if (!shownTrayHint && tray && process.platform === 'win32') {
+    shownTrayHint = true;
+    try {
+      const hasTimer = !!(engine.timer && engine.timer.enabled);
+      const isConn = engine.status === 'connected' || engine.status === 'connecting';
+      const content = isConn && hasTimer
+        ? 'اتصال الـ VPN والمؤقت ما زالا يعملان بالخلفية. اضغط على أيقونة الدرع بجانب الساعة لإعادة الفتح أو الإنهاء الكامل.'
+        : isConn
+          ? 'اتصال الـ VPN ما زال نشطاً في الخلفية. اضغط على أيقونة الدرع بجانب الساعة للفتح أو الإيقاف.'
+          : hasTimer
+            ? 'المؤقت والجدولة ما زالا يعملان في الخلفية. اضغط على أيقونة الدرع بجانب الساعة للفتح في أي وقت.'
+            : 'درع VPN يعمل بالخلفية بجانب الساعة. اضغط على أيقونة الدرع لإعادة الفتح أو الإنهاء الكامل.';
+      tray.displayBalloon({ title: 'درع VPN PRO يعمل بالخلفية', content, iconType: 'info' });
+    } catch {}
+  }
 }
 
 function sendToWindow(channel, payload) {
@@ -46,59 +76,75 @@ function updateTrayMenu(state) {
         ? 'جاري إعادة الاتصال...'
         : 'غير متصل';
 
-  tray.setToolTip(`درع VPN — ${statusText}`);
-  const menu = Menu.buildFromTemplate([
-    { label: `درع VPN — ${statusText}`, enabled: false },
+  const t = state && state.timer && state.timer.enabled ? state.timer : null;
+  let timerLine = '';
+  if (t) {
+    if (t.type === 'duration' && t.endsAt) {
+      const remMins = Math.max(1, Math.ceil((t.endsAt - Date.now()) / 60000));
+      timerLine = t.action === 'connect'
+        ? `المؤقت: تشغيل بعد ~${remMins}د`
+        : `المؤقت: إيقاف بعد ~${remMins}د`;
+    } else if (t.type === 'window') {
+      timerLine = `جدولة: ${t.startTime} ← ${t.endTime}`;
+    }
+  }
+
+  tray.setToolTip(`درع VPN PRO — ${statusText}${timerLine ? ' | ' + timerLine : ''}`);
+  const menuItems = [
+    { label: `درع VPN PRO — ${statusText}`, enabled: false }
+  ];
+  if (timerLine) {
+    menuItems.push({ label: timerLine, enabled: false });
+  }
+  menuItems.push(
     { type: 'separator' },
+    {
+      label: 'فتح درع VPN PRO',
+      click: () => showMainWindow()
+    },
     connected
       ? {
-          label: 'فصل الاتصال',
+          label: 'فصل الـ VPN',
           click: () => { engine.disconnect().catch(() => {}); }
         }
       : {
-          label: 'اتصال بالأسرع تلقائياً',
+          label: 'اتصال سريع بالأسرع تلقائياً',
           click: () => { engine.connectFastest().catch(() => {}); }
-        },
-    {
-      label: 'فتح النافذة',
-      click: () => {
-        if (mainWindow) {
-          if (mainWindow.isMinimized()) mainWindow.restore();
-          mainWindow.show();
-          mainWindow.focus();
         }
-      }
-    },
+  );
+  if (t) {
+    menuItems.push({
+      label: 'إلغاء المؤقت النشط',
+      click: () => { engine.cancelTimer(); }
+    });
+  }
+  menuItems.push(
     { type: 'separator' },
     {
-      label: 'خروج نهائي',
+      label: 'إنهاء كامل وإيقاف الـ VPN',
       click: () => {
         isQuitting = true;
         app.quit();
       }
     }
-  ]);
-  tray.setContextMenu(menu);
+  );
+  tray.setContextMenu(Menu.buildFromTemplate(menuItems));
 }
 
 function createTray() {
   const iconPath = getIconPath();
   let img;
   if (iconPath) {
-    img = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
+    img = nativeImage.createFromPath(iconPath);
+    if (!iconPath.toLowerCase().endsWith('.ico')) {
+      img = img.resize({ width: 16, height: 16 });
+    }
   } else {
     img = nativeImage.createEmpty();
   }
   tray = new Tray(img);
-  tray.on('click', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isVisible()) {
-      mainWindow.focus();
-    } else {
-      mainWindow.show();
-      mainWindow.focus();
-    }
-  });
+  tray.on('click', () => showMainWindow());
+  tray.on('double-click', () => showMainWindow());
   updateTrayMenu(engine.getView());
 }
 
@@ -136,7 +182,7 @@ function createWindow() {
   mainWindow.on('close', (e) => {
     if (!isQuitting && engine.settings.minimizeToTray) {
       e.preventDefault();
-      mainWindow.hide();
+      hideToTray();
     }
   });
 
@@ -172,7 +218,7 @@ function registerIpc() {
   handle('win:close', () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (engine.settings.minimizeToTray) {
-      mainWindow.hide();
+      hideToTray();
     } else {
       isQuitting = true;
       app.quit();
@@ -475,8 +521,18 @@ engine.on('state', (state) => {
   updateTrayMenu(state);
 });
 
+let lastTrayRemMin = -1;
 engine.on('stats', (stats) => {
   sendToWindow('vpn-stats', stats);
+  if (engine.timer && engine.timer.enabled && engine.timer.type === 'duration' && engine.timer.endsAt) {
+    const m = Math.max(0, Math.ceil((engine.timer.endsAt - Date.now()) / 60000));
+    if (m !== lastTrayRemMin) {
+      lastTrayRemMin = m;
+      updateTrayMenu(engine.getView());
+    }
+  } else if (lastTrayRemMin !== -1) {
+    lastTrayRemMin = -1;
+  }
 });
 
 engine.on('toast', (toast) => {

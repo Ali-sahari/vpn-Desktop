@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS = {
   dohEnabled: true,
   lowMtu: true,
   tunMode: true,
-  minimizeToTray: false,
+  minimizeToTray: true,
   theme: 'dark'
 };
 
@@ -495,6 +495,7 @@ class VpnEngine extends EventEmitter {
     const tmpPath = vaultPath + '.tmp';
     const payload = {
       v: 1,
+      v2TrayDefault: true,
       didAutoImport: !!this.didAutoImport,
       routingMode: this.routingMode,
       activeProfileId: this.activeProfileId,
@@ -565,6 +566,9 @@ class VpnEngine extends EventEmitter {
       this.customApps = Array.isArray(data.customApps) ? data.customApps : [];
       this.selectedAppIds = Array.isArray(data.selectedAppIds) ? data.selectedAppIds : ['antigravity'];
       this.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+      if (!data.v2TrayDefault) {
+        this.settings.minimizeToTray = true;
+      }
       if (!this.canUseTun()) {
         this.settings.tunMode = false;
       } else if (this.routingMode === 'per_app' || this.routingMode === 'exclude') {
