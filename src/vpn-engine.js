@@ -269,7 +269,74 @@ function checkDirectTrace() {
   });
 }
 
-function checkViaHttpProxy(httpPort) {
+function hasLocalNetworkInterface() {
+  try {
+    const ifaces = os.networkInterfaces();
+    for (const [name, list] of Object.entries(ifaces || {})) {
+      if (/^(DeraaVPN|VPN\s*PRO|wintun|sing-box|wireguard|tun\d*|tap\d*)/i.test(name)) continue;
+      for (const info of list || []) {
+        if (!info || info.internal || !info.address) continue;
+        if (info.family === 'IPv4' || info.family === 4) {
+          if (info.address.startsWith('169.254.') || info.address.startsWith('127.')) continue;
+          return true;
+        }
+        if (info.family === 'IPv6' || info.family === 6) {
+          const low = info.address.toLowerCase();
+          if (low === '::1' || low.startsWith('fe80:')) continue;
+          return true;
+        }
+      }
+    }
+  } catch {}
+  return false;
+}
+
+function checkInternetAvailable(timeoutMs = 2800) {
+  if (!hasLocalNetworkInterface()) return Promise.resolve(false);
+  const targets = [
+    { host: '1.1.1.1', port: 443 },
+    { host: '8.8.8.8', port: 443 },
+    { host: '9.9.9.9', port: 443 },
+    { host: '1.0.0.1', port: 443 }
+  ];
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = targets.length;
+    const sockets = [];
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      for (const s of sockets) {
+        try { s.destroy(); } catch {}
+      }
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    if (timer.unref) timer.unref();
+
+    for (const t of targets) {
+      const sock = net.connect({ host: t.host, port: t.port });
+      sockets.push(sock);
+      sock.setTimeout(timeoutMs);
+      sock.once('connect', () => {
+        clearTimeout(timer);
+        finish(true);
+      });
+      const onFail = () => {
+        try { sock.destroy(); } catch {}
+        remaining--;
+        if (remaining <= 0) {
+          clearTimeout(timer);
+          finish(false);
+        }
+      };
+      sock.once('error', onFail);
+      sock.once('timeout', onFail);
+    }
+  });
+}
+
+function checkViaHttpProxyOnce(httpPort, connectHost = '1.1.1.1', timeoutMs = 6000) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let done = false;
@@ -284,9 +351,9 @@ function checkViaHttpProxy(httpPort) {
       host: '127.0.0.1',
       port: Number(httpPort),
       method: 'CONNECT',
-      path: 'cloudflare.com:443',
-      headers: { Host: 'cloudflare.com:443' },
-      timeout: 8000
+      path: `${connectHost}:443`,
+      headers: { Host: `${connectHost}:443` },
+      timeout: timeoutMs
     });
     req.on('connect', (res, sock) => {
       if (res.statusCode !== 200) {
@@ -297,7 +364,7 @@ function checkViaHttpProxy(httpPort) {
         tlsSock.write('GET /cdn-cgi/trace HTTP/1.1\r\nHost: cloudflare.com\r\nConnection: close\r\n\r\n');
       });
       let buf = '';
-      tlsSock.setTimeout(7000);
+      tlsSock.setTimeout(timeoutMs);
       tlsSock.on('data', d => { buf += d.toString('utf8'); });
       tlsSock.on('end', () => {
         const ip = (/^ip=(.+)$/m.exec(buf) || [])[1] || '';
@@ -312,6 +379,12 @@ function checkViaHttpProxy(httpPort) {
     req.on('error', () => finish({ ok: false, ip: '', loc: '', colo: '', error: 'النفق غير متصل.' }));
     req.end();
   });
+}
+
+async function checkViaHttpProxy(httpPort, timeoutMs = 6000) {
+  const first = await checkViaHttpProxyOnce(httpPort, '1.1.1.1', timeoutMs);
+  if (first.ok) return first;
+  return await checkViaHttpProxyOnce(httpPort, 'cloudflare.com', Math.min(timeoutMs, 5000));
 }
 
 async function registerCloudflareWarp() {
@@ -503,6 +576,8 @@ class VpnEngine extends EventEmitter {
     this._relays = [];
     this._intentionalStop = false;
     this._connectingLock = false;
+    this._offlineWaitTimer = null;
+    this._healthTick = 0;
     this._failoverCount = 0;
     this._failedIds = new Set();
     this._healthFailCount = 0;
@@ -1263,6 +1338,7 @@ class VpnEngine extends EventEmitter {
     }
 
     this._connectingLock = true;
+    this._stopOfflineWait();
     try {
       await this._stopActiveTunnel(true);
 
@@ -1270,7 +1346,20 @@ class VpnEngine extends EventEmitter {
       this.lastError = '';
       this.activeProfileId = target.id;
       this.exitInfo = null;
+      this._intentionalStop = false;
       this.emitState();
+
+      // 1) Pre-connect real internet check (prevent fake connection when offline!)
+      const hasNet = await checkInternetAvailable(2800);
+      if (this._intentionalStop) {
+        this.status = 'disconnected';
+        this.lastError = '';
+        this.emitState();
+        return null;
+      }
+      if (!hasNet) {
+        throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
+      }
 
       const svcCheck = await pingService();
       this.serviceAvailable = svcCheck.available;
@@ -1292,14 +1381,62 @@ class VpnEngine extends EventEmitter {
       this.activeTun = useTun;
       this.socksPort = spawned.socksPort;
       this.httpPort = spawned.httpPort;
+
+      // 2) Verify REAL end-to-end encrypted traffic & handshake THROUGH the tunnel BEFORE marking CONNECTED!
+      let verify = await checkViaHttpProxy(this.httpPort, 5500);
+      if (!verify.ok && !this._intentionalStop) {
+        await new Promise(r => setTimeout(r, 700));
+        if (!this._intentionalStop) {
+          verify = await checkViaHttpProxy(this.httpPort, 5000);
+        }
+      }
+      if (this._intentionalStop) {
+        await this._stopActiveTunnel(false);
+        return null;
+      }
+      if (!verify.ok) {
+        await this._stopActiveTunnel(true);
+        const stillOnline = await checkInternetAvailable(1800);
+        if (!stillOnline) {
+          throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
+        }
+        throw new Error('تعذّر استلام رد من سيرفر الـ VPN عبر النفق — جرّب سيرفراً آخر.');
+      }
+
       this.connectedAt = Date.now();
       this.status = 'connected';
-      this._intentionalStop = false;
+      this.lastError = '';
       this._healthFailCount = 0;
+      this._healthTick = 0;
       if (!isFailover) {
         this._failoverCount = 0;
         this._failedIds.clear();
       }
+
+      // Populate real verified Exit IP immediately (never "—" when connected!)
+      this.exitInfo = {
+        ip: verify.ip,
+        loc: verify.loc,
+        colo: verify.colo,
+        ms: verify.ms,
+        checkedAt: Date.now()
+      };
+      if ((target.code === 'WG' || target.code === 'INTL') && verify.loc && COUNTRIES[verify.loc.toUpperCase()]) {
+        target.code = verify.loc.toUpperCase();
+        target.countryAr = getCountryAr(target.code);
+      }
+      const { quality, status: qStatus } = computeQuality(true, verify.ms);
+      target.lastProbe = sanitizeLastProbe({
+        ok: true,
+        quality,
+        ms: verify.ms,
+        ip: verify.ip,
+        loc: verify.loc,
+        colo: verify.colo,
+        status: qStatus,
+        method: 'tunnel',
+        checkedAt: Date.now()
+      });
 
       // Reset session traffic counters
       this._totalRx = 0;
@@ -1332,16 +1469,9 @@ class VpnEngine extends EventEmitter {
       this._startTelemetry();
       this._startHealthCheck();
 
-      // Live in-tunnel IP / Country / Ping check 1.2s after connect
-      const connectedProfileId = target.id;
-      const connectedHttpPort = this.httpPort;
-      setTimeout(() => {
-        if (this.status !== 'connected' || this.activeProfileId !== connectedProfileId) return;
-        this._refreshExitInfo(connectedProfileId, connectedHttpPort).catch(() => {});
-      }, 1200);
-
       return this._publicProfile(target);
     } catch (err) {
+      await this._stopActiveTunnel(true).catch(() => {});
       this.status = 'error';
       this.lastError = err.message || 'فشل الاتصال بالسيرفر.';
       this._disableSystemProxy();
@@ -1403,6 +1533,13 @@ class VpnEngine extends EventEmitter {
     const failedId = this.activeProfileId;
     await this._stopActiveTunnel(true);
 
+    // If the entire device lost internet, enter clean offline-wait instead of looping failover
+    const online = await checkInternetAvailable(2200);
+    if (!online) {
+      this._enterOfflineWait(failedId);
+      return;
+    }
+
     if (this.settings.autoFailover && this._failoverCount < 3 && this.profiles.length > 0) {
       this._failoverCount++;
       if (failedId) this._failedIds.add(failedId);
@@ -1421,6 +1558,56 @@ class VpnEngine extends EventEmitter {
     this.lastError = reason;
     this.emitState();
     this.emitToast('error', reason);
+  }
+
+  async _enterOfflineWait(profileId) {
+    if (this._offlineWaitTimer) return;
+    await this._stopActiveTunnel(true);
+    this._intentionalStop = false;
+    this.activeProfileId = profileId || this.activeProfileId;
+    this.status = 'reconnecting';
+    this.lastError = 'انقطع الاتصال بالإنترنت — بانتظار عودة الشبكة...';
+    this.exitInfo = null;
+    this.emitState();
+    this.emit('stats', {
+      connected: false,
+      activeProfileId: this.activeProfileId,
+      rxBps: 0,
+      txBps: 0,
+      totalRx: 0,
+      totalTx: 0,
+      uptimeMs: 0,
+      connectedAt: 0
+    });
+    this.emitToast('warn', 'انقطع الاتصال بالإنترنت — تم إيقاف حالة الاتصال مؤقتاً وبانتظار عودة الشبكة...');
+
+    let checking = false;
+    this._offlineWaitTimer = setInterval(async () => {
+      if (this._intentionalStop || this.status !== 'reconnecting') {
+        this._stopOfflineWait();
+        return;
+      }
+      if (checking) return;
+      checking = true;
+      try {
+        const backOnline = await checkInternetAvailable(2400);
+        if (backOnline && !this._intentionalStop && this.status === 'reconnecting') {
+          this._stopOfflineWait();
+          this.emitToast('info', 'عاد الاتصال بالإنترنت — جاري إعادة تشغيل نفق الـ VPN...');
+          this.connect(this.activeProfileId || undefined, { isFailover: true }).catch(() => {});
+        }
+      } finally {
+        checking = false;
+      }
+    }, 4000);
+    if (this._offlineWaitTimer.unref) this._offlineWaitTimer.unref();
+  }
+
+  _stopOfflineWait() {
+    if (this._offlineWaitTimer) {
+      clearInterval(this._offlineWaitTimer);
+      this._offlineWaitTimer = null;
+    }
   }
 
   async _stopActiveTunnel(silent = false) {
@@ -1461,6 +1648,7 @@ class VpnEngine extends EventEmitter {
   }
 
   async disconnect() {
+    this._stopOfflineWait();
     this._failoverCount = 0;
     this._failedIds.clear();
     if (this.timer && this.timer.enabled && this.timer.type === 'duration' && this.timer.action === 'disconnect') {
@@ -1556,19 +1744,46 @@ class VpnEngine extends EventEmitter {
 
   _startHealthCheck() {
     this._stopHealthCheck();
+    this._healthTick = 0;
+    let inFlight = false;
     this._healthTimer = setInterval(async () => {
-      if (this.status !== 'connected' || !this.settings.autoFailover || !this.httpPort) return;
-      const res = await checkViaHttpProxy(this.httpPort);
-      if (this.status !== 'connected') return;
-      if (res.ok) {
-        this._healthFailCount = 0;
-      } else {
-        this._healthFailCount++;
-        if (this._healthFailCount >= 2) {
-          this._handleUnexpectedDrop('فقد الاتصال بالإنترنت عبر النفق النشط.');
-        }
+      if (this.status !== 'connected' || !this.httpPort) return;
+      this._healthTick++;
+
+      // Fast 0ms check every 4 seconds: detect Wi-Fi / Ethernet disconnect IMMEDIATELY!
+      if (!hasLocalNetworkInterface()) {
+        this._enterOfflineWait(this.activeProfileId);
+        return;
       }
-    }, 25000);
+
+      // Full end-to-end tunnel liveness check every 16 seconds (4 * 4s)
+      if (this._healthTick % 4 !== 0 || inFlight) return;
+      inFlight = true;
+      try {
+        const res = await checkViaHttpProxy(this.httpPort, 5000);
+        if (this.status !== 'connected') return;
+        if (res.ok) {
+          this._healthFailCount = 0;
+          if (!this.exitInfo || !this.exitInfo.ip) {
+            this.exitInfo = { ip: res.ip, loc: res.loc, colo: res.colo, ms: res.ms, checkedAt: Date.now() };
+            this.emitState();
+          }
+        } else {
+          const online = await checkInternetAvailable(2200);
+          if (this.status !== 'connected') return;
+          if (!online) {
+            this._enterOfflineWait(this.activeProfileId);
+            return;
+          }
+          this._healthFailCount++;
+          if (this._healthFailCount >= 2) {
+            this._handleUnexpectedDrop('فقد الاتصال بالإنترنت عبر النفق النشط.');
+          }
+        }
+      } finally {
+        inFlight = false;
+      }
+    }, 4000);
     if (this._healthTimer.unref) this._healthTimer.unref();
   }
 
@@ -1941,6 +2156,7 @@ class VpnEngine extends EventEmitter {
   }
 
   async shutdown() {
+    this._stopOfflineWait();
     if (this._autoProbeBootTimer) { clearTimeout(this._autoProbeBootTimer); this._autoProbeBootTimer = null; }
     if (this._autoProbeInterval) { clearInterval(this._autoProbeInterval); this._autoProbeInterval = null; }
     if (this._schedulerTimer) { clearInterval(this._schedulerTimer); this._schedulerTimer = null; }
@@ -1948,4 +2164,4 @@ class VpnEngine extends EventEmitter {
   }
 }
 
-module.exports = { VpnEngine };
+module.exports = { VpnEngine, hasLocalNetworkInterface, checkInternetAvailable };

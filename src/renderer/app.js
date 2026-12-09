@@ -406,7 +406,9 @@
     if (st === 'connected') {
       $('tbStatusText').textContent = `متصل — ${active ? getCountryName(active.code, active.countryAr) : 'VPN'}`;
     } else if (st === 'connecting' || st === 'reconnecting') {
-      $('tbStatusText').textContent = st === 'reconnecting' ? 'جاري إعادة الاتصال...' : 'جاري الاتصال...';
+      $('tbStatusText').textContent = st === 'reconnecting'
+        ? (s.lastError && s.lastError.includes('الإنترنت') ? 'بانتظار الإنترنت...' : 'جاري إعادة الاتصال...')
+        : 'جاري التحقق من النفق...';
     } else {
       $('tbStatusText').textContent = 'غير متصل';
     }
@@ -441,9 +443,9 @@
     $('orbLabel').textContent = st === 'connected' ? 'إيقاف' : (st === 'connecting' || st === 'reconnecting') ? '...' : 'اتصال';
     $('heroTitle').textContent =
       st === 'connected' ? 'متصل ومُشفّر بالكامل' :
-      st === 'connecting' ? 'جاري إنشاء النفق الآمن...' :
-      st === 'reconnecting' ? 'جاري التبديل التلقائي...' :
-      st === 'error' ? 'تعذر الاتصال بالـ VPN' : 'غير متصل بالـ VPN';
+      st === 'connecting' ? 'جاري إنشاء والتحقق من النفق الآمن...' :
+      st === 'reconnecting' ? (s.lastError || 'جاري إعادة الاتصال...') :
+      st === 'error' ? (s.lastError || 'تعذر الاتصال بالـ VPN') : 'غير متصل بالـ VPN';
 
     const uptimeEl = $('heroUptime');
     uptimeEl.style.display = st === 'connected' ? 'inline-block' : 'none';
