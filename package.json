@@ -16,6 +16,8 @@
     "appId": "com.alisahari.vpnpro",
     "productName": "VPN PRO",
     "copyright": "Developed by Ali Sahari",
+    "compression": "maximum",
+    "afterPack": "scripts/trim-locales.js",
     "directories": {
       "output": "dist_installer"
     },

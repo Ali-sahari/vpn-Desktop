@@ -1,2 +1,2 @@
-﻿VPN-PRO-Setup-*.exe filter=lfs diff=lfs merge=lfs -text
 resources/bin/sing-box.exe filter=lfs diff=lfs merge=lfs -text
+
