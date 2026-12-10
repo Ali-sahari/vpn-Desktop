@@ -663,7 +663,7 @@
                 <svg class="ui-ico lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
               </div>
               <div>
-                <div class="ob-card-title">الطريقة 1: إضافة عدة دول مجاناً (Proton VPN)</div>
+                <div class="ob-card-title">إضافة عدة دول مجاناً (Proton VPN)</div>
                 <div class="ob-card-sub">تتيح لك اختيار الدولة بنفسك (سويسرا، هولندا، أمريكا، اليابان...) بحسابك المجاني</div>
               </div>
             </div>
@@ -728,61 +728,24 @@
           </div>
         </div>
 
-        <!-- Card 2: Right Column Stack (Cloudflare WARP + V2Ray URIs) -->
-        <div class="ob-col-stack">
-          <div class="ob-card">
-            <div class="ob-card-head">
-              <div class="ob-card-title-wrap">
-                <div class="ob-card-ico sky">
-                  <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                </div>
-                <div>
-                  <div class="ob-card-title">Cloudflare WARP (مفعّل تلقائياً)</div>
-                  <div class="ob-card-sub">يعمل تلقائياً من أول تشغيل بدون حساب ولا تحميل ملفات — ويمكنك إضافة نسخة احتياطية متى شئت</div>
-                </div>
+        <!-- Optional V2Ray / VLESS URI Import Card -->
+        <div class="ob-card">
+          <div class="ob-card-head">
+            <div class="ob-card-title-wrap">
+              <div class="ob-card-ico indigo">
+                <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               </div>
-              <span class="pill pill-sky">الأسرع · بدون حساب</span>
+              <div>
+                <div class="ob-card-title">عندك رابط سيرفر جاهز؟ (اختياري)</div>
+                <div class="ob-card-sub">إذا أرسل لك صديق رابط سيرفر سريع لتجاوز الحجب القوي، الصقه هنا</div>
+              </div>
             </div>
-
-            <ul class="ob-benefits">
-              <li>
-                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>مجاني ومفتوح بالكامل:</strong> بدون حد للإنترنت وبدون تاريخ انتهاء صلاحية.</span>
-              </li>
-              <li>
-                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>خاص بجهازك وحدك:</strong> ينشئ لك اتصالاً مستقلاً تلقائياً خلال 3 ثوانٍ.</span>
-              </li>
-              <li>
-                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-                <span><strong>ثابت ومضمون:</strong> ممتاز للاستخدام اليومي أو كخيار احتياطي دائم مع Proton.</span>
-              </li>
-            </ul>
-
-            <button id="obBtnAddWarp" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px 14px;">
-              <svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-              شغّل Cloudflare WARP المجاني الآن
-            </button>
+            <span class="pill pill-indigo">اختياري</span>
           </div>
 
-          <div class="ob-card">
-            <div class="ob-card-head">
-              <div class="ob-card-title-wrap">
-                <div class="ob-card-ico indigo">
-                  <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                </div>
-                <div>
-                  <div class="ob-card-title">عندك رابط سيرفر جاهز؟ (اختياري)</div>
-                  <div class="ob-card-sub">إذا أرسل لك صديق رابط سيرفر سريع لتجاوز الحجب القوي، الصقه هنا</div>
-                </div>
-              </div>
-              <span class="pill pill-indigo">اختياري</span>
-            </div>
-
-            <textarea id="obUriInput" class="input" dir="auto" rows="2" style="width:100%;resize:none;" placeholder="الصق الرابط هنا... (يبدأ عادةً بـ vless:// أو trojan:// أو ss://)"></textarea>
-            <div style="display:flex;justify-content:flex-end;">
-              <button id="obBtnImportUri" class="btn btn-soft">＋ إضافة الرابط</button>
-            </div>
+          <textarea id="obUriInput" class="input" dir="auto" rows="2" style="width:100%;resize:none;" placeholder="الصق الرابط هنا... (يبدأ عادةً بـ vless:// أو trojan:// أو ss://)"></textarea>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="obBtnImportUri" class="btn btn-soft">＋ إضافة الرابط</button>
           </div>
         </div>
       </div>

@@ -1970,7 +1970,7 @@ input, textarea, select, button {
 }
 
 .ob-container {
-  max-width: 1080px;
+  max-width: 860px;
   margin: 0 auto;
   padding: 24px 26px 32px;
   display: flex;
@@ -2073,8 +2073,8 @@ input, textarea, select, button {
 
 .ob-grid {
   display: grid;
-  grid-template-columns: 1.24fr 1fr;
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 14px;
   align-items: stretch;
 }
 

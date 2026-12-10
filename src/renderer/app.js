@@ -382,14 +382,6 @@
         $('obCountryChips').innerHTML = chips + extra;
       }
     }
-
-    const hasWarp = profiles.some((p) => p.kind === 'warp');
-    const warpBtn = $('obBtnAddWarp');
-    if (warpBtn && !warpBtn.disabled) {
-      warpBtn.innerHTML = hasWarp
-        ? '<svg class="ui-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Cloudflare WARP مفعّل تلقائياً وجاهز (إضافة نسخة أخرى)'
-        : '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> تفعيل Cloudflare WARP المجاني الآن';
-    }
   }
 
   function renderChrome(s) {
