@@ -632,6 +632,17 @@
     const canTun = Boolean(s.canTun || hasSvc || s.isAdmin);
     const mode = s.routingMode || 'per_app';
 
+    // Mandatory centered permission gate inside Split Tunneling tab until Windows permission/service is granted
+    const appsPage = $('page-apps');
+    const appsContent = $('appsPageContent');
+    const locked = Boolean(s.ready && !canTun);
+    if (appsPage) appsPage.classList.toggle('apps-locked', locked);
+    if (appsContent) appsContent.inert = locked;
+    if (!locked && $('appsGateErr')) {
+      $('appsGateErr').style.display = 'none';
+      $('appsGateErr').textContent = '';
+    }
+
     const admBadge = $('appsAdminBadge');
     const svcBtn = $('btnRelaunchAdmin');
     if (!s.ready) {
@@ -1388,6 +1399,36 @@
         btn.disabled = false;
       }
     });
+
+    const btnAppsGateGrant = $('btnAppsGateGrant');
+    if (btnAppsGateGrant) {
+      btnAppsGateGrant.addEventListener('click', async () => {
+        if (!api || btnAppsGateGrant.disabled) return;
+        const errEl = $('appsGateErr');
+        const oldHtml = btnAppsGateGrant.innerHTML;
+        btnAppsGateGrant.disabled = true;
+        if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+        btnAppsGateGrant.innerHTML = '<svg class="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>جاري طلب الإذن وتفعيل تقسيم التطبيقات...</span>';
+        try {
+          const res = await api.installService();
+          if (res?.state) renderState(res.state);
+          if (res?.ok) {
+            showToast('تم منح الإذن وتفعيل تقسيم التطبيقات بنجاح!', 'success');
+          } else {
+            const msg = res?.error || 'لم يتم منح الإذن — اضغط الزر مجدداً ووافق على رسالة ويندوز لتفعيل الصفحة.';
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            showToast(msg, 'warn');
+          }
+        } catch (e) {
+          const msg = e?.message || 'لم يتم منح الإذن — يرجى المحاولة مجدداً والموافقة على رسالة ويندوز.';
+          if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+          showToast(msg, 'error');
+        } finally {
+          btnAppsGateGrant.disabled = false;
+          btnAppsGateGrant.innerHTML = oldHtml;
+        }
+      });
+    }
 
     const btnServiceAction = $('btnServiceAction');
     if (btnServiceAction) {

@@ -322,44 +322,82 @@
            PAGE 3: PER-APP SPLIT TUNNELING (تقسيم التطبيقات)
            ══════════════════════════════════════════════════ -->
       <section id="page-apps" class="page">
-        <div class="page-header">
-          <div class="page-title-wrap">
-            <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تقسيم التطبيقات (Split Tunneling)</h1>
-            <div class="page-subtitle">توجيه تلقائي ومباشر لمتصفحاتك وبرامجك المفتوحة فعلياً على جهازك دون إعادة تشغيلها أو فتح نوافذ جديدة</div>
+        <div id="appsPageContent" class="apps-page-content">
+          <div class="page-header">
+            <div class="page-title-wrap">
+              <h1><svg class="ui-ico lg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تقسيم التطبيقات (Split Tunneling)</h1>
+              <div class="page-subtitle">توجيه تلقائي ومباشر لمتصفحاتك وبرامجك المفتوحة فعلياً على جهازك دون إعادة تشغيلها أو فتح نوافذ جديدة</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="appsAdminBadge" class="pill">جاري التحقق...</span>
+              <button id="btnRelaunchAdmin" class="btn btn-sm btn-primary" style="display:none"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> تثبيت خدمة TUN (مرة واحدة)</button>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="appsAdminBadge" class="pill">جاري التحقق...</span>
-            <button id="btnRelaunchAdmin" class="btn btn-sm btn-primary" style="display:none"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> تثبيت خدمة TUN (مرة واحدة)</button>
+
+          <div class="split-banner">
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <strong id="splitModeBannerTitle">وضع التطبيقات المحددة فقط — توجيه مباشر على مستوى نظام ويندوز (TUN)</strong>
+              <span id="splitModeBannerDesc" style="font-size:12.5px;color:var(--text-secondary);">فعّل المفتاح بجانب أي متصفح أو تطبيق (مثل Chrome أو Antigravity) ليمر اتصاله الحقيقي عبر الـ VPN مباشرة دون فتح نافذة جديدة، ويبقى باقي الجهاز مباشراً.</span>
+            </div>
+            <div id="appsModeSeg" class="segmented-bar">
+              <button class="seg-btn active" data-mode="per_app"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تطبيقات محددة فقط</button>
+              <button class="seg-btn" data-mode="system"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg> النظام كامل</button>
+              <button class="seg-btn" data-mode="exclude"><svg class="ui-ico sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> استثناء تطبيقات</button>
+            </div>
           </div>
+
+          <div id="launchedAppsStrip" style="display:none;"></div>
+
+          <div class="toolbar-row">
+            <div class="search-box">
+              <span class="search-box-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+              <input id="appSearchInput" type="text" class="input" placeholder="ابحث في جميع برامج الجهاز (Antigravity, Chrome, Firefox, Telegram, Adobe...)">
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button id="btnScanApps" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> تحديث قائمة البرامج</button>
+              <button id="btnPickAppExe" class="btn btn-primary">＋ إضافة تطبيق (.exe)</button>
+            </div>
+          </div>
+
+          <div id="appCatPills" class="filter-pills"></div>
+          <div id="appsGrid" class="apps-list"></div>
         </div>
 
-        <div class="split-banner">
-          <div style="display:flex;flex-direction:column;gap:4px;">
-            <strong id="splitModeBannerTitle">وضع التطبيقات المحددة فقط — توجيه مباشر على مستوى نظام ويندوز (TUN)</strong>
-            <span id="splitModeBannerDesc" style="font-size:12.5px;color:var(--text-secondary);">فعّل المفتاح بجانب أي متصفح أو تطبيق (مثل Chrome أو Antigravity) ليمر اتصاله الحقيقي عبر الـ VPN مباشرة دون فتح نافذة جديدة، ويبقى باقي الجهاز مباشراً.</span>
-          </div>
-          <div id="appsModeSeg" class="segmented-bar">
-            <button class="seg-btn active" data-mode="per_app"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> تطبيقات محددة فقط</button>
-            <button class="seg-btn" data-mode="system"><svg class="ui-ico sm" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg> النظام كامل</button>
-            <button class="seg-btn" data-mode="exclude"><svg class="ui-ico sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> استثناء تطبيقات</button>
+        <!-- Centered Mandatory Permission Modal for Split Tunneling -->
+        <div id="appsGateOverlay" class="apps-gate-overlay" role="dialog" aria-modal="true" aria-labelledby="appsGateTitle">
+          <div class="apps-gate-card">
+            <div class="apps-gate-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <polyline points="9 12 11 14 15 10"/>
+              </svg>
+            </div>
+            <h2 id="appsGateTitle" class="apps-gate-title">مطلوب إذن لتفعيل تقسيم التطبيقات</h2>
+            <p class="apps-gate-desc">
+              لتوجيه برامجك المحددة فقط عبر الـ VPN وترك باقي جهازك على الإنترنت العادي بدون إعادة فتحها، يحتاج <strong>VPN PRO</strong> لإذن لمرة واحدة فقط من نظام ويندوز لتشغيل خدمة التوجيه.
+            </p>
+            <ul class="apps-gate-list">
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>يُطلب <strong>مرة واحدة فقط</strong> ولن يظهر لك مجدداً بعد التفعيل</span>
+              </li>
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>يوجّه المتصفحات والبرامج الحقيقية فوراً بدون إعادة تشغيلها</span>
+              </li>
+              <li>
+                <svg class="ui-ico sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>آمن ومحلي بالكامل على جهازك ويمكن إزالته بأي وقت من الإعدادات</span>
+              </li>
+            </ul>
+            <div id="appsGateErr" class="apps-gate-err" style="display:none;"></div>
+            <button id="btnAppsGateGrant" class="btn btn-primary apps-gate-btn">
+              <svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>منح الإذن وتفعيل تقسيم التطبيقات الآن</span>
+            </button>
+            <div class="apps-gate-hint">عند الضغط، ستظهر رسالة موافقة من ويندوز — اضغط «نعم / Yes» لفتح الصفحة فوراً.</div>
           </div>
         </div>
-
-        <div id="launchedAppsStrip" style="display:none;"></div>
-
-        <div class="toolbar-row">
-          <div class="search-box">
-            <span class="search-box-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-            <input id="appSearchInput" type="text" class="input" placeholder="ابحث في جميع برامج الجهاز (Antigravity, Chrome, Firefox, Telegram, Adobe...)">
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button id="btnScanApps" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> تحديث قائمة البرامج</button>
-            <button id="btnPickAppExe" class="btn btn-primary">＋ إضافة تطبيق (.exe)</button>
-          </div>
-        </div>
-
-        <div id="appCatPills" class="filter-pills"></div>
-        <div id="appsGrid" class="apps-list"></div>
       </section>
 
       <!-- ══════════════════════════════════════════════════
