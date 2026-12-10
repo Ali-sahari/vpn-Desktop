@@ -564,8 +564,12 @@ class VpnEngine extends EventEmitter {
 
     this.profiles = [];
     this.customApps = [];
-    this.selectedAppIds = ['antigravity'];
+    this.selectedAppIds = [];
     this.apps = [];
+    this.appsLoaded = false;
+    this.appsScanning = true;
+    this.warpProvisioning = false;
+    this._warpProvisionPromise = null;
     this.launchedApps = [];
     this.timer = null;
     this.settings = { ...DEFAULT_SETTINGS };
@@ -664,11 +668,18 @@ class VpnEngine extends EventEmitter {
       this.saveVault();
     }
 
-    // Scan installed Windows apps for Split Tunneling
-    await this.refreshApps();
-
+    // Mark engine ready immediately so UI renders real status + skeleton loading while apps scan in background
     this.ready = true;
+    this.appsScanning = true;
     this.emitState();
+
+    // Auto-activate Cloudflare WARP in background on first launch if no servers exist yet
+    if (this.profiles.length === 0) {
+      this._ensureAutoWarp().catch(() => {});
+    }
+
+    // Scan real installed Windows apps asynchronously (UI displays skeleton loading until complete)
+    this.refreshApps().catch(() => {});
 
     // Start background timers
     this._startScheduler();
@@ -683,6 +694,35 @@ class VpnEngine extends EventEmitter {
     if (this._autoProbeInterval.unref) this._autoProbeInterval.unref();
   }
 
+  async _ensureAutoWarp() {
+    if (this.profiles.length > 0) return this.profiles.find(p => p.kind === 'warp') || this.profiles[0];
+    if (this._warpProvisionPromise) return await this._warpProvisionPromise;
+    this._warpProvisionPromise = (async () => {
+      this.warpProvisioning = true;
+      this.emitState();
+      try {
+        const online = await checkInternetAvailable(3000);
+        if (!online) return null;
+        const prof = await registerCloudflareWarp();
+        if (!this.profiles.some(p => p.kind === 'warp')) {
+          this.profiles.unshift(prof);
+          if (!this.activeProfileId) this.activeProfileId = prof.id;
+          this.saveVault();
+          this.emitState();
+          this.probe(prof.id, false).catch(() => {});
+        }
+        return prof;
+      } catch {
+        return null;
+      } finally {
+        this.warpProvisioning = false;
+        this._warpProvisionPromise = null;
+        this.emitState();
+      }
+    })();
+    return await this._warpProvisionPromise;
+  }
+
   _loadVault() {
     const vaultPath = this.getVaultPath();
     if (!fs.existsSync(vaultPath)) return;
@@ -694,7 +734,7 @@ class VpnEngine extends EventEmitter {
       }
       this.activeProfileId = cleanText(data.activeProfileId || '', 64);
       this.customApps = Array.isArray(data.customApps) ? data.customApps : [];
-      this.selectedAppIds = Array.isArray(data.selectedAppIds) ? data.selectedAppIds : ['antigravity'];
+      this.selectedAppIds = Array.isArray(data.selectedAppIds) ? data.selectedAppIds : [];
       this.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
       if (!data.v2TrayDefault) {
         this.settings.minimizeToTray = true;
@@ -794,6 +834,9 @@ class VpnEngine extends EventEmitter {
       connectedAt: this.connectedAt,
       exitInfo: this.exitInfo,
       probingAll: this.probingAll,
+      warpProvisioning: this.warpProvisioning,
+      appsLoaded: this.appsLoaded,
+      appsScanning: this.appsScanning,
       profiles: this.profiles.map(p => this._publicProfile(p)),
       apps: this.apps,
       launchedApps: this.launchedApps.slice(-15),
@@ -811,10 +854,17 @@ class VpnEngine extends EventEmitter {
   }
 
   async refreshApps() {
-    this.apps = await scanApps(this.customApps, this.selectedAppIds, (updated) => {
-      if (updated) this.emitState();
-    });
+    this.appsScanning = true;
     this.emitState();
+    try {
+      this.apps = await scanApps(this.customApps, this.selectedAppIds, (updated) => {
+        if (updated) this.emitState();
+      });
+    } finally {
+      this.appsLoaded = true;
+      this.appsScanning = false;
+      this.emitState();
+    }
     return this.apps;
   }
 
@@ -1326,6 +1376,9 @@ class VpnEngine extends EventEmitter {
     if (this._connectingLock) {
       throw new Error('جاري إنشاء اتصال بالفعل، يرجى الانتظار لحظة.');
     }
+    if (this.profiles.length === 0) {
+      await this._ensureAutoWarp();
+    }
     let target = profileId ? this.profiles.find(p => p.id === profileId) : null;
     if (!target && this.activeProfileId) {
       target = this.profiles.find(p => p.id === this.activeProfileId) || null;
@@ -1483,6 +1536,9 @@ class VpnEngine extends EventEmitter {
   }
 
   async connectFastest(opts = {}) {
+    if (this.profiles.length === 0) {
+      await this._ensureAutoWarp();
+    }
     const hasFresh = this.profiles.some(p => p.lastProbe && (Date.now() - p.lastProbe.checkedAt) < 10 * 60 * 1000);
     if (!hasFresh && this.profiles.length > 0) {
       await this.autoProbe(true);

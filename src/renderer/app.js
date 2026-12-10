@@ -342,34 +342,30 @@
     if (!overlay) return;
     const profiles = s.profiles || [];
 
-    // Mandatory onboarding whenever 0 servers exist (cannot skip until >= 1 server is added)
-    if (s.ready && profiles.length === 0) {
-      onboardingDismissed = false;
-      onboardingAutoShown = true;
-    }
-
-    const shouldShow = (s.ready && profiles.length === 0) || onboardingManualOpen || (onboardingAutoShown && !onboardingDismissed);
+    // Always-optional Setup Guide: only opens when user clicks "دليل الإعداد" (Cloudflare WARP auto-activates on startup)
+    const shouldShow = Boolean(onboardingManualOpen);
     overlay.classList.toggle('open', shouldShow);
     if (!shouldShow) return;
 
     const closeBtn = $('btnObClose');
     if (closeBtn) {
-      closeBtn.style.display = profiles.length > 0 ? 'inline-flex' : 'none';
-      closeBtn.textContent = 'إغلاق الدليل';
+      closeBtn.style.display = 'inline-flex';
+      closeBtn.textContent = '✕ إغلاق الدليل';
     }
 
     const readyBar = $('obReadyBar');
     if (readyBar) {
-      readyBar.classList.toggle('visible', profiles.length > 0);
-      if (profiles.length > 0) {
-        $('obReadyCount').textContent = `تم تجهيز ${profiles.length} ${profiles.length === 1 ? 'سيرفر' : 'سيرفرات'} — جاري فحص السرعات تلقائياً`;
+      const importedCountries = profiles.filter((p) => p.kind !== 'warp');
+      readyBar.classList.toggle('visible', importedCountries.length > 0);
+      if (importedCountries.length > 0) {
+        $('obReadyCount').textContent = `تمت إضافة ${importedCountries.length} ${importedCountries.length === 1 ? 'سيرفر دولة' : 'سيرفرات دول'} — جاهزة للاتصال`;
         const byCountry = new Map();
-        for (const p of profiles) {
-          const code = p.kind === 'warp' ? 'WARP' : (String(p.code || 'ZZ').toUpperCase() || 'ZZ');
+        for (const p of importedCountries) {
+          const code = String(p.code || 'ZZ').toUpperCase() || 'ZZ';
           if (!byCountry.has(code)) {
             byCountry.set(code, {
               code,
-              name: p.kind === 'warp' ? 'WARP' : getCountryName(code, p.countryAr),
+              name: getCountryName(code, p.countryAr),
               count: 0
             });
           }
@@ -391,8 +387,8 @@
     const warpBtn = $('obBtnAddWarp');
     if (warpBtn && !warpBtn.disabled) {
       warpBtn.innerHTML = hasWarp
-        ? '<svg class="ui-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> تم تجهيز Cloudflare WARP بنجاح (إضافة نسخة أخرى)'
-        : '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> شغّل Cloudflare WARP المجاني الآن';
+        ? '<svg class="ui-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Cloudflare WARP مفعّل تلقائياً وجاهز (إضافة نسخة أخرى)'
+        : '<svg class="ui-ico" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg> تفعيل Cloudflare WARP المجاني الآن';
     }
   }
 
@@ -413,12 +409,23 @@
       $('tbStatusText').textContent = 'غير متصل';
     }
 
-    // Sidebar badges
+    // Sidebar badges & subtle guide hint until at least 1 non-WARP country/server file is imported
     const onlineCount = profiles.filter((p) => p.lastProbe && p.lastProbe.ok).length;
     $('badgeServers').textContent = onlineCount > 0 ? `${onlineCount}/${profiles.length}` : String(profiles.length);
 
-    const selectedApps = (s.apps || []).filter((a) => a.selected).length;
-    $('badgeApps').textContent = String(selectedApps);
+    const hasImportedCountry = profiles.some((p) => p.kind !== 'warp');
+    const shouldPulseGuide = Boolean(s.ready && !hasImportedCountry);
+    const guideBtn = $('btnOpenOnboardingServers');
+    if (guideBtn) guideBtn.classList.toggle('guide-pulse', shouldPulseGuide);
+    const navGuideDot = $('dotServersGuide');
+    if (navGuideDot) navGuideDot.classList.toggle('visible', shouldPulseGuide);
+
+    if (!s.ready || !s.appsLoaded) {
+      $('badgeApps').textContent = '…';
+    } else {
+      const selectedApps = (s.apps || []).filter((a) => a.selected).length;
+      $('badgeApps').textContent = String(selectedApps);
+    }
 
     $('dotTimerActive').classList.toggle('visible', Boolean(s.timer && s.timer.enabled));
 
@@ -461,10 +468,12 @@
       $('heroServerName').textContent = `${active.name} — ${getCountryName(active.code, active.countryAr)}`;
     } else {
       protoPill.style.display = 'none';
-      $('heroFlag').innerHTML = getFlagSvg('ZZ');
-      $('heroServerName').textContent = profiles.length
-        ? 'اختر سيرفراً أو اضغط «أسرع سيرفر تلقائي»'
-        : 'أضف سيرفر WARP أو رابط VLESS من صفحة الأمان والاستيراد';
+      $('heroFlag').innerHTML = getFlagSvg(s.warpProvisioning ? 'WARP' : 'ZZ');
+      $('heroServerName').textContent = s.warpProvisioning
+        ? 'جاري تفعيل Cloudflare WARP المجاني تلقائياً...'
+        : profiles.length
+          ? 'اختر سيرفراً أو اضغط «أسرع سيرفر تلقائي»'
+          : 'اضغط «اتصال» لتفعيل Cloudflare WARP تلقائياً أو أضف دولاً من دليل الإعداد';
     }
 
     const exit = s.exitInfo || (active && active.lastProbe) || null;
@@ -633,7 +642,11 @@
 
     const admBadge = $('appsAdminBadge');
     const svcBtn = $('btnRelaunchAdmin');
-    if (hasSvc) {
+    if (!s.ready) {
+      admBadge.className = 'pill';
+      admBadge.textContent = 'جاري التحقق...';
+      svcBtn.style.display = 'none';
+    } else if (hasSvc) {
       admBadge.className = 'pill pill-green';
       admBadge.textContent = 'خدمة TUN نشطة (بدون UAC)';
       svcBtn.style.display = 'none';
@@ -672,6 +685,42 @@
     if (lStrip) lStrip.style.display = 'none';
 
     const apps = s.apps || [];
+    const pillsEl = $('appCatPills');
+    const grid = $('appsGrid');
+
+    // Skeleton Loading while scanning real installed Windows apps (never show fake/empty readings before scan finishes!)
+    if (!s.ready || !s.appsLoaded || s.appsScanning) {
+      if (pillsEl) {
+        pillsEl.innerHTML = [74, 86, 98, 82, 72].map((w) =>
+          `<span class="pill-skeleton skeleton-shimmer" style="width:${w}px"></span>`
+        ).join('');
+      }
+      if (grid) {
+        const skelRows = Array.from({ length: 8 }, (_, idx) => {
+          const w1 = 110 + ((idx * 29) % 65);
+          const w2 = 70 + ((idx * 19) % 45);
+          return `<div class="app-row app-row-skeleton" aria-hidden="true">
+            <div class="app-row-main">
+              <div class="skel-ico skeleton-shimmer"></div>
+              <div class="app-meta" style="gap:7px;">
+                <div class="skel-line skeleton-shimmer" style="width:${w1}px;height:13px;"></div>
+                <div class="skel-line skeleton-shimmer" style="width:${w2}px;height:10px;"></div>
+              </div>
+            </div>
+            <div class="app-row-actions">
+              <div class="skel-pill skeleton-shimmer"></div>
+              <div class="skel-switch skeleton-shimmer"></div>
+            </div>
+          </div>`;
+        }).join('');
+        grid.innerHTML = `<div class="apps-scanning-caption">
+          <svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+          <span>جاري فحص وقراءة البرامج المثبّتة على جهازك...</span>
+        </div>${skelRows}`;
+      }
+      return;
+    }
+
     const CAT_LABELS = { browser: 'متصفح', dev: 'تطوير', chat: 'تواصل', media: 'وسائط', game: 'ألعاب', other: 'تطبيق' };
     const CAT_SVG = {
       browser: '<svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
@@ -683,7 +732,6 @@
     };
 
     // Category filter pills with live counts
-    const pillsEl = $('appCatPills');
     if (pillsEl) {
       const cnt = {
         all: apps.length,
@@ -727,7 +775,6 @@
       return String(a.name || '').localeCompare(String(b.name || ''));
     });
 
-    const grid = $('appsGrid');
     if (!filtered.length) {
       grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
         <div style="margin-bottom:8px;color:var(--text-muted);"><svg class="ui-ico lg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
@@ -1077,19 +1124,23 @@
     if ($('btnOpenOnboardingSec')) $('btnOpenOnboardingSec').addEventListener('click', openOnboardingGuide);
 
     const closeOnboardingGuide = (gotoServers = false) => {
-      if (!appState || !(appState.profiles || []).length) {
-        showToast('أضف سيرفراً واحداً على الأقل (Proton VPN أو Cloudflare WARP) قبل الدخول للتطبيق', 'warn');
-        return;
-      }
       onboardingManualOpen = false;
       onboardingDismissed = true;
       if ($('onboardingOverlay')) $('onboardingOverlay').classList.remove('open');
-      if (gotoServers && appState && (appState.profiles || []).length > 0) {
+      if (gotoServers) {
         switchPage('servers');
       }
     };
     if ($('btnObClose')) $('btnObClose').addEventListener('click', () => closeOnboardingGuide(false));
     if ($('btnObEnterApp')) $('btnObEnterApp').addEventListener('click', () => closeOnboardingGuide(true));
+    if ($('onboardingOverlay')) {
+      $('onboardingOverlay').addEventListener('click', (e) => {
+        if (e.target === $('onboardingOverlay')) closeOnboardingGuide(false);
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && onboardingManualOpen) closeOnboardingGuide(false);
+    });
 
     if ($('obBtnOpenProtonWg')) {
       $('obBtnOpenProtonWg').addEventListener('click', () => api && api.openExternal('https://account.proton.me/vpn/WireGuard'));

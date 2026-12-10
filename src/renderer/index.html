@@ -54,12 +54,15 @@
             <span>لوحة الاتصال</span>
           </span>
         </button>
-        <button class="nav-item" data-page="servers">
+        <button id="navServersBtn" class="nav-item" data-page="servers">
           <span class="nav-item-main">
             <span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
             <span>السيرفرات والدول</span>
           </span>
-          <span id="badgeServers" class="nav-badge">0</span>
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <span id="dotServersGuide" class="nav-guide-dot" title="اضغط دليل الإعداد لإضافة دول إضافية"></span>
+            <span id="badgeServers" class="nav-badge">0</span>
+          </span>
         </button>
         <button class="nav-item" data-page="apps">
           <span class="nav-item-main">
@@ -293,7 +296,7 @@
               <span>جاري تحديث السرعات تلقائياً...</span>
             </span>
             <button id="btnRefreshProbes" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> تحديث الكل</button>
-            <button id="btnOpenOnboardingServers" class="btn"><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> دليل الإعداد</button>
+            <button id="btnOpenOnboardingServers" class="btn btn-guide-pulse"><span class="guide-beacon" aria-hidden="true"></span><svg class="ui-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> دليل الإعداد</button>
             <button id="btnQuickImportServers" class="btn btn-soft">＋ استيراد</button>
           </div>
         </div>
@@ -325,7 +328,7 @@
             <div class="page-subtitle">توجيه تلقائي ومباشر لمتصفحاتك وبرامجك المفتوحة فعلياً على جهازك دون إعادة تشغيلها أو فتح نوافذ جديدة</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span id="appsAdminBadge" class="pill pill-green">خدمة TUN نشطة (بدون UAC)</span>
+            <span id="appsAdminBadge" class="pill">جاري التحقق...</span>
             <button id="btnRelaunchAdmin" class="btn btn-sm btn-primary" style="display:none"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> تثبيت خدمة TUN (مرة واحدة)</button>
           </div>
         </div>
@@ -635,11 +638,11 @@
             <img src="../../assets/icon.png" alt="VPN PRO" style="width:32px;height:32px;border-radius:8px;display:block;">
           </div>
           <div>
-            <div class="ob-title">أهلاً بك في VPN PRO</div>
-            <div class="ob-subtitle">حتى يشتغل معك الـ VPN تحتاج لإضافة سيرفر واحد على الأقل — اختر الطريقة الأسهل لك من الخيارات بالأسفل:</div>
+            <div class="ob-title">دليل إضافة الدول وتنزيل الملفات</div>
+            <div class="ob-subtitle">Cloudflare WARP مفعّل لديك تلقائياً للاتصال الفوري — ولإضافة دول محددة (سويسرا، هولندا، أمريكا، اليابان...) اتبع الخطوات البسيطة أدناه:</div>
           </div>
         </div>
-        <button id="btnObClose" class="btn" style="display:none;">إغلاق الدليل</button>
+        <button id="btnObClose" class="btn" style="display:inline-flex;">✕ إغلاق الدليل</button>
       </div>
 
       <!-- Appears immediately once >= 1 server is added -->
@@ -648,7 +651,7 @@
           <span id="obReadyCount" class="pill pill-green">تمت إضافة 0 سيرفر</span>
           <div id="obCountryChips" class="ob-country-chips"></div>
         </div>
-        <button id="btnObEnterApp" class="btn btn-primary">جاهز — ادخل للتطبيق الآن ←</button>
+        <button id="btnObEnterApp" class="btn btn-primary">العودة لقائمة السيرفرات ←</button>
       </div>
 
       <div class="ob-grid">
@@ -734,8 +737,8 @@
                   <svg class="ui-ico lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
                 </div>
                 <div>
-                  <div class="ob-card-title">الطريقة 2: تشغيل فوري (Cloudflare WARP)</div>
-                  <div class="ob-card-sub">أسرع حل جاهز بضغطة زر — بدون حساب ولا تحميل أي ملفات</div>
+                  <div class="ob-card-title">Cloudflare WARP (مفعّل تلقائياً)</div>
+                  <div class="ob-card-sub">يعمل تلقائياً من أول تشغيل بدون حساب ولا تحميل ملفات — ويمكنك إضافة نسخة احتياطية متى شئت</div>
                 </div>
               </div>
               <span class="pill pill-sky">الأسرع · بدون حساب</span>
