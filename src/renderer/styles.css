@@ -2497,52 +2497,66 @@ input, textarea, select, button {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   REFINED SETUP GUIDE PULSE (EYE-CATCHING, CALM, NON-ANNOYING)
+   SETUP GUIDE OUTWARD RIPPLE WAVE GLOW (BUTTON ITSELF PULSES SMOOTHLY)
    ═══════════════════════════════════════════════════════════════════════ */
 .btn-guide-pulse {
   position: relative;
-}
-
-.btn-guide-pulse .guide-beacon {
-  display: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent-bright);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
-  flex-shrink: 0;
+  overflow: visible;
+  z-index: 1;
 }
 
 .btn-guide-pulse.guide-pulse {
-  border-color: rgba(16, 185, 129, 0.62);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0.06));
+  border-color: rgba(52, 211, 153, 0.88);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(5, 150, 105, 0.14));
   color: var(--accent-bright);
   font-weight: 700;
-  animation: guideSoftBreath 2.6s ease-in-out infinite;
+  animation: guideBtnGlow 2.4s ease-in-out infinite;
 }
 
-.btn-guide-pulse.guide-pulse .guide-beacon {
-  display: inline-block;
-  animation: beaconBreath 2.6s ease-in-out infinite;
+.btn-guide-pulse.guide-pulse::before,
+.btn-guide-pulse.guide-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  border: 2px solid rgba(52, 211, 153, 0.65);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+  opacity: 0;
+  animation: guideWaveRipple 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+.btn-guide-pulse.guide-pulse::after {
+  animation-delay: 1.2s;
 }
 
 .btn-guide-pulse.guide-pulse:hover {
   border-color: var(--accent-bright);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(16, 185, 129, 0.10));
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.32), rgba(5, 150, 105, 0.20));
 }
 
-@keyframes guideSoftBreath {
+@keyframes guideWaveRipple {
+  0% {
+    transform: scale(1, 1);
+    opacity: 0.78;
+  }
+  70% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(1.22, 1.56);
+    opacity: 0;
+  }
+}
+
+@keyframes guideBtnGlow {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.36), inset 0 0 0 1px rgba(16, 185, 129, 0.12);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.28), 0 0 20px rgba(16, 185, 129, 0.14);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0), 0 0 18px rgba(16, 185, 129, 0.24), inset 0 0 12px rgba(16, 185, 129, 0.12);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.56), 0 0 32px rgba(16, 185, 129, 0.26);
   }
-}
-
-@keyframes beaconBreath {
-  0%, 100% { opacity: 0.72; transform: scale(0.92); }
-  50% { opacity: 1; transform: scale(1.18); }
 }
 
 .nav-guide-dot {
@@ -2551,12 +2565,24 @@ input, textarea, select, button {
   height: 7px;
   border-radius: 50%;
   background: var(--accent-bright);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
-  animation: beaconBreath 2.6s ease-in-out infinite;
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75);
+  animation: navDotWave 2.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
 }
 
 .nav-guide-dot.visible {
   display: inline-block;
+}
+
+@keyframes navDotWave {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75);
+  }
+  75% {
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
