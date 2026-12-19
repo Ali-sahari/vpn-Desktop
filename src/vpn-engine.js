@@ -549,7 +549,7 @@ class VpnEngine extends EventEmitter {
     this.ready = false;
     this.status = 'disconnected';
     this.lastError = '';
-    this.routingMode = 'per_app';
+    this.routingMode = 'system';
     this.activeProfileId = '';
     this.activeEngine = '';
     this.activeTun = false;

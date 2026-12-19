@@ -484,7 +484,7 @@
     spPill.textContent = st === 'connected' ? 'مباشر • 1s' : 'خامل';
 
     // Scope cards
-    const mode = s.routingMode || 'per_app';
+    const mode = s.routingMode || 'system';
     document.querySelectorAll('#dashScopeGrid .scope-card').forEach((card) => {
       card.classList.toggle('active', card.dataset.mode === mode);
     });
@@ -630,7 +630,7 @@
   function renderApps(s) {
     const hasSvc = Boolean(s.serviceAvailable);
     const canTun = Boolean(s.canTun || hasSvc || s.isAdmin);
-    const mode = s.routingMode || 'per_app';
+    const mode = s.routingMode || 'system';
 
     // Mandatory centered permission gate inside Split Tunneling tab until Windows permission/service is granted
     const appsPage = $('page-apps');
