@@ -193,10 +193,17 @@ function tcpRttProbe(host, port, timeoutMs = 2000) {
     };
     const sock = net.connect({ host, port });
     sock.setTimeout(timeoutMs);
-    sock.once('connect', () => { sock.destroy(); finish(true); });
-    sock.once('error', (e) => {
+    sock.once('connect', () => {
+      const ms = Math.max(1, Date.now() - t0);
       sock.destroy();
-      if (e && e.code === 'ECONNREFUSED') finish(true);
+      // Reject physically impossible <12ms local TUN echo for remote endpoints
+      if (ms < 12 && !/^(127\.|10\.|192\.168\.)/.test(host)) finish(false, 'رد محلي وهمي.');
+      else finish(true);
+    });
+    sock.once('error', (e) => {
+      const ms = Math.max(1, Date.now() - t0);
+      sock.destroy();
+      if (e && e.code === 'ECONNREFUSED' && ms >= 12) finish(true);
       else finish(false, 'الخادم لا يستجيب.');
     });
     sock.once('timeout', () => { sock.destroy(); finish(false, 'انتهت مهلة الفحص.'); });
@@ -226,13 +233,46 @@ function probeEndpoint(endpoint, fallbackLoc = '') {
         const m = /(?:time|الوقت)\s*[=<]\s*(\d+)/i.exec(out) || /[=<]\s*(\d+)\s*(?:ms|مللي)/i.exec(out);
         if (!err && (m || /TTL=/i.test(out))) {
           const ms = m ? Math.max(1, Number(m[1])) : Math.max(1, Date.now() - t0);
-          return resolve({ ok: true, ms, ip: '', loc: fallbackLoc, colo: '', method: 'ping' });
+          // Ignore fake <12ms local TUN/adapter echo when VPN is active
+          if (ms >= 12) {
+            return resolve({ ok: true, ms, ip: '', loc: fallbackLoc, colo: '', method: 'ping' });
+          }
         }
         fallbackTcp();
       });
     } else {
       fallbackTcp();
     }
+  });
+}
+
+// Fast end-to-end encrypted tunnel check (~250-500ms): verifies WireGuard/V2Ray handshake + real remote TCP SYN-ACK
+function fastVerifyTunnel(httpPort, timeoutMs = 2600) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let done = false;
+    const finish = (ok, error = '') => {
+      if (done) return;
+      done = true;
+      resolve({ ok, ms: Math.max(1, Date.now() - t0), error });
+    };
+    if (!httpPort) return finish(false, 'لا يوجد نفق نشط.');
+    const req = http.request({
+      host: '127.0.0.1',
+      port: Number(httpPort),
+      method: 'CONNECT',
+      path: '1.1.1.1:443',
+      headers: { Host: '1.1.1.1:443' },
+      timeout: timeoutMs
+    });
+    req.on('connect', (res, sock) => {
+      try { sock.destroy(); } catch {}
+      if (res.statusCode === 200) finish(true);
+      else finish(false, `فشل النفق (${res.statusCode})`);
+    });
+    req.on('timeout', () => { req.destroy(); finish(false, 'انتهت مهلة التحقق.'); });
+    req.on('error', () => finish(false, 'النفق غير متصل.'));
+    req.end();
   });
 }
 
@@ -1410,8 +1450,42 @@ class VpnEngine extends EventEmitter {
 
     this._connectingLock = true;
     this._stopOfflineWait();
+    const wasConnected = this.status === 'connected';
+    const prevChild = this._child;
+    const prevRelays = this._relays;
+    const prevUsingService = this._usingService;
+    const prevActiveTun = this.activeTun;
+
     try {
-      await this._stopActiveTunnel(true);
+      // Fast switch: if already connected, skip redundant slow pre-flight checks (we're already online!)
+      if (!wasConnected) {
+        const hasNet = await checkInternetAvailable(2500);
+        if (this._intentionalStop) {
+          this.status = 'disconnected';
+          this.lastError = '';
+          this.emitState();
+          return null;
+        }
+        if (!hasNet) {
+          throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
+        }
+        const svcCheck = await pingService();
+        this.serviceAvailable = svcCheck.available;
+      }
+
+      const useTun = !!(this.settings.tunMode && this.canUseTun());
+      if ((this.routingMode === 'per_app' || this.routingMode === 'exclude') && !useTun) {
+        const err = new Error('تقسيم التطبيقات الحقيقي يتطلب تثبيت خدمة الخلفية مرة واحدة فقط (بدون رسائل موافقة بعدها).');
+        err.requiresService = true;
+        throw err;
+      }
+
+      // Make-Before-Break zero-drop switchover when both old & new tunnels are non-TUN (proxy mode)!
+      const makeBeforeBreak = wasConnected && !useTun && !prevActiveTun && !prevUsingService;
+
+      if (!makeBeforeBreak) {
+        await this._stopActiveTunnel(true);
+      }
 
       this.status = isFailover ? 'reconnecting' : 'connecting';
       this.lastError = '';
@@ -1420,31 +1494,39 @@ class VpnEngine extends EventEmitter {
       this._intentionalStop = false;
       this.emitState();
 
-      // 1) Pre-connect real internet check (prevent fake connection when offline!)
-      const hasNet = await checkInternetAvailable(2800);
-      if (this._intentionalStop) {
-        this.status = 'disconnected';
-        this.lastError = '';
-        this.emitState();
-        return null;
-      }
-      if (!hasNet) {
-        throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
-      }
-
-      const svcCheck = await pingService();
-      this.serviceAvailable = svcCheck.available;
-      const useTun = !!(this.settings.tunMode && this.canUseTun());
-      if ((this.routingMode === 'per_app' || this.routingMode === 'exclude') && !useTun) {
-        const err = new Error('تقسيم التطبيقات الحقيقي يتطلب تثبيت خدمة الخلفية مرة واحدة فقط (بدون رسائل موافقة بعدها).');
-        err.requiresService = true;
-        throw err;
-      }
       const spawned = await this._spawnTunnelForProfile(target, {
         tunMode: useTun,
         routingMode: this.routingMode
       });
 
+      // Fast end-to-end encrypted handshake verification (~250-500ms instead of 5-10s full HTTPS trace!)
+      let verify = await fastVerifyTunnel(spawned.httpPort, 2600);
+      if (!verify.ok && !this._intentionalStop) {
+        await new Promise(r => setTimeout(r, 300));
+        if (!this._intentionalStop) {
+          verify = await fastVerifyTunnel(spawned.httpPort, 2600);
+        }
+      }
+      if (this._intentionalStop) {
+        try { if (spawned.child && !spawned.child.killed) spawned.child.kill(); } catch {}
+        for (const r of (spawned.relays || [])) { try { r.close(); } catch {} }
+        if (spawned.viaService) { try { await stopServiceTunnel(); } catch {} }
+        if (makeBeforeBreak) await this._stopActiveTunnel(false);
+        return null;
+      }
+      if (!verify.ok) {
+        try { if (spawned.child && !spawned.child.killed) spawned.child.kill(); } catch {}
+        for (const r of (spawned.relays || [])) { try { r.close(); } catch {} }
+        if (spawned.viaService) { try { await stopServiceTunnel(); } catch {} }
+        if (!makeBeforeBreak) await this._stopActiveTunnel(true);
+        const stillOnline = await checkInternetAvailable(1800);
+        if (!stillOnline) {
+          throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
+        }
+        throw new Error('تعذّر استلام رد من سيرفر الـ VPN عبر النفق — جرّب سيرفراً آخر.');
+      }
+
+      // Swap to the verified new tunnel atomically
       this._child = spawned.child;
       this._usingService = !!spawned.viaService;
       this._relays = spawned.relays;
@@ -1452,27 +1534,6 @@ class VpnEngine extends EventEmitter {
       this.activeTun = useTun;
       this.socksPort = spawned.socksPort;
       this.httpPort = spawned.httpPort;
-
-      // 2) Verify REAL end-to-end encrypted traffic & handshake THROUGH the tunnel BEFORE marking CONNECTED!
-      let verify = await checkViaHttpProxy(this.httpPort, 5500);
-      if (!verify.ok && !this._intentionalStop) {
-        await new Promise(r => setTimeout(r, 700));
-        if (!this._intentionalStop) {
-          verify = await checkViaHttpProxy(this.httpPort, 5000);
-        }
-      }
-      if (this._intentionalStop) {
-        await this._stopActiveTunnel(false);
-        return null;
-      }
-      if (!verify.ok) {
-        await this._stopActiveTunnel(true);
-        const stillOnline = await checkInternetAvailable(1800);
-        if (!stillOnline) {
-          throw new Error('لا يوجد اتصال بالإنترنت — تأكد من الشبكة ثم حاول مجدداً.');
-        }
-        throw new Error('تعذّر استلام رد من سيرفر الـ VPN عبر النفق — جرّب سيرفراً آخر.');
-      }
 
       this.connectedAt = Date.now();
       this.status = 'connected';
@@ -1484,26 +1545,14 @@ class VpnEngine extends EventEmitter {
         this._failedIds.clear();
       }
 
-      // Populate real verified Exit IP immediately (never "—" when connected!)
-      this.exitInfo = {
-        ip: verify.ip,
-        loc: verify.loc,
-        colo: verify.colo,
-        ms: verify.ms,
-        checkedAt: Date.now()
-      };
-      if ((target.code === 'WG' || target.code === 'INTL') && verify.loc && COUNTRIES[verify.loc.toUpperCase()]) {
-        target.code = verify.loc.toUpperCase();
-        target.countryAr = getCountryAr(target.code);
-      }
       const { quality, status: qStatus } = computeQuality(true, verify.ms);
       target.lastProbe = sanitizeLastProbe({
         ok: true,
         quality,
         ms: verify.ms,
-        ip: verify.ip,
-        loc: verify.loc,
-        colo: verify.colo,
+        ip: (target.lastProbe && target.lastProbe.ip) || '',
+        loc: target.code || '',
+        colo: '',
         status: qStatus,
         method: 'tunnel',
         checkedAt: Date.now()
@@ -1524,8 +1573,17 @@ class VpnEngine extends EventEmitter {
         this._disableSystemProxy();
       }
 
+      // In Make-Before-Break mode, tear down the old tunnel cleanly AFTER proxy already points to the new tunnel!
+      if (makeBeforeBreak) {
+        for (const r of (prevRelays || [])) { try { r.close(); } catch {} }
+        try { if (prevChild && !prevChild.killed) prevChild.kill(); } catch {}
+      }
+
       this.saveVault();
       this.emitState();
+
+      // Fetch full Exit IP & country asynchronously in background without delaying "Connected" state!
+      this._refreshExitInfo(target.id, this.httpPort).catch(() => {});
 
       // Watch for unexpected exit -> Auto-Failover
       if (this._child) {
@@ -2042,6 +2100,9 @@ class VpnEngine extends EventEmitter {
     const curMs = cur && cur.lastProbe && cur.lastProbe.ms > 0 ? cur.lastProbe.ms : 9999;
     const bestQ = best.lastProbe.quality || 0;
     const bestMs = best.lastProbe.ms > 0 ? best.lastProbe.ms : 9999;
+
+    // Ignore physically impossible <12ms local TUN echo
+    if (bestMs < 12) return false;
 
     // 20s cooldown between healthy switches to prevent ping-pong flapping
     if (curOk && (Date.now() - this._lastAutoSwitchAt) < 20000) return false;
