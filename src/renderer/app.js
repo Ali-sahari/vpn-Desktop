@@ -502,6 +502,15 @@
     const profiles = s.profiles || [];
     $('probingPill').style.display = s.probingAll ? 'inline-flex' : 'none';
 
+    const autoSwOn = s.settings?.autoSwitchStrongest !== false;
+    const chkSw = $('chkAutoSwitchServers');
+    if (chkSw && chkSw.checked !== autoSwOn) chkSw.checked = autoSwOn;
+    const swPill = $('autoSwitchPill');
+    if (swPill) {
+      swPill.className = 'pill ' + (autoSwOn ? 'pill-green' : '');
+      swPill.textContent = autoSwOn ? 'نشط • فحص كل 20ث' : 'متوقف';
+    }
+
     const q = serverQuery.trim().toLowerCase();
     const filtered = profiles.filter((p) => {
       if (serverFilter === 'proton' && p.kind !== 'proton') return false;
@@ -1118,6 +1127,17 @@
     });
 
     $('btnQuickImportServers').addEventListener('click', () => switchPage('security'));
+
+    const chkAutoSwitchServers = $('chkAutoSwitchServers');
+    if (chkAutoSwitchServers) {
+      chkAutoSwitchServers.addEventListener('change', async (e) => {
+        if (!api) return;
+        const on = Boolean(e.target.checked);
+        const res = await api.updateSettings({ autoSwitchStrongest: on });
+        if (res?.state) renderState(res.state);
+        showToast(on ? 'تم تفعيل التبديل التلقائي للسيرفر الأقوى (فحص كل 20ث)' : 'تم إيقاف التبديل التلقائي للسيرفر الأقوى', 'info');
+      });
+    }
 
     const openOnboardingGuide = () => {
       onboardingManualOpen = true;

@@ -46,6 +46,7 @@ const WIN_REFRESH_PS = `Add-Type -TypeDefinition 'using System;using System.Runt
 
 const DEFAULT_SETTINGS = {
   autoFailover: true,
+  autoSwitchStrongest: true,
   dohEnabled: true,
   lowMtu: true,
   tunMode: true,
@@ -598,6 +599,8 @@ class VpnEngine extends EventEmitter {
     this._schedulerTimer = null;
     this._autoProbeBootTimer = null;
     this._autoProbeInterval = null;
+    this._autoSwitchTimer = null;
+    this._lastAutoSwitchAt = 0;
     this._windowWasInRange = false;
   }
 
@@ -692,6 +695,14 @@ class VpnEngine extends EventEmitter {
       this.autoProbe(false).catch(() => {});
     }, 5 * 60 * 1000);
     if (this._autoProbeInterval.unref) this._autoProbeInterval.unref();
+
+    // Live continuous probing & instant auto-switch to stronger server every 20s when enabled & connected
+    this._autoSwitchTimer = setInterval(() => {
+      if (this.settings.autoSwitchStrongest && this.status === 'connected' && this.profiles.length > 1 && !this._connectingLock) {
+        this.autoProbe(true).catch(() => {});
+      }
+    }, 20 * 1000);
+    if (this._autoSwitchTimer.unref) this._autoSwitchTimer.unref();
   }
 
   async _ensureAutoWarp() {
@@ -1174,6 +1185,8 @@ class VpnEngine extends EventEmitter {
     const prevMtu = this.settings.lowMtu;
 
     if (typeof patch.autoFailover === 'boolean') this.settings.autoFailover = patch.autoFailover;
+    const prevAutoSwitch = !!this.settings.autoSwitchStrongest;
+    if (typeof patch.autoSwitchStrongest === 'boolean') this.settings.autoSwitchStrongest = patch.autoSwitchStrongest;
     if (typeof patch.dohEnabled === 'boolean') this.settings.dohEnabled = patch.dohEnabled;
     if (typeof patch.lowMtu === 'boolean') this.settings.lowMtu = patch.lowMtu;
     if (typeof patch.minimizeToTray === 'boolean') this.settings.minimizeToTray = patch.minimizeToTray;
@@ -1188,6 +1201,11 @@ class VpnEngine extends EventEmitter {
 
     this.saveVault();
     this.emitState();
+
+    // If user just enabled live strongest-server auto-switch while connected, probe & switch right away
+    if (!prevAutoSwitch && this.settings.autoSwitchStrongest && this.status === 'connected' && this.profiles.length > 1) {
+      this.autoProbe(true).catch(() => {});
+    }
 
     // If tunnel-level settings changed while connected, smoothly reconnect to apply
     if (this.status === 'connected' && this.activeProfileId &&
@@ -1977,15 +1995,19 @@ class VpnEngine extends EventEmitter {
     const worker = async () => {
       while (idx < targets.length) {
         const prof = targets[idx++];
-        if (this.status === 'connected' && this.activeProfileId === prof.id && this.httpPort) {
-          const r = await checkViaHttpProxy(this.httpPort);
-          const { quality, status } = computeQuality(r.ok, r.ms);
-          prof.lastProbe = sanitizeLastProbe({ ...r, quality, status, method: 'tunnel', checkedAt: Date.now() });
-        } else {
-          const r = await probeEndpoint(prof.endpoint, prof.code);
-          const { quality, status } = computeQuality(r.ok, r.ms);
-          prof.lastProbe = sanitizeLastProbe({ ...r, quality, status, method: 'ping', checkedAt: Date.now() });
-        }
+        const r = await probeEndpoint(prof.endpoint, prof.code);
+        const { quality, status } = computeQuality(r.ok, r.ms);
+        const prevIp = (this.status === 'connected' && this.activeProfileId === prof.id && this.exitInfo && this.exitInfo.ip)
+          ? this.exitInfo.ip
+          : (prof.lastProbe && prof.lastProbe.ip) || '';
+        prof.lastProbe = sanitizeLastProbe({
+          ...r,
+          ip: r.ip || prevIp,
+          quality,
+          status,
+          method: 'ping',
+          checkedAt: Date.now()
+        });
         results[prof.id] = prof.lastProbe;
         if (Date.now() - lastEmit >= 600) {
           lastEmit = Date.now();
@@ -2001,7 +2023,45 @@ class VpnEngine extends EventEmitter {
       this.probingAll = false;
       this.emitState();
     }
+
+    await this._maybeSwitchToStrongest();
     return { ok: true, results };
+  }
+
+  async _maybeSwitchToStrongest() {
+    if (!this.settings.autoSwitchStrongest) return false;
+    if (this.status !== 'connected' || this._connectingLock || this.profiles.length < 2) return false;
+
+    const cur = this.profiles.find(p => p.id === this.activeProfileId);
+    const best = this._pickBestProfile();
+    if (!best || !best.lastProbe || !best.lastProbe.ok) return false;
+    if (cur && best.id === cur.id) return false;
+
+    const curOk = !!(cur && cur.lastProbe && cur.lastProbe.ok);
+    const curQ = cur && cur.lastProbe ? (cur.lastProbe.quality || 0) : 0;
+    const curMs = cur && cur.lastProbe && cur.lastProbe.ms > 0 ? cur.lastProbe.ms : 9999;
+    const bestQ = best.lastProbe.quality || 0;
+    const bestMs = best.lastProbe.ms > 0 ? best.lastProbe.ms : 9999;
+
+    // 20s cooldown between healthy switches to prevent ping-pong flapping
+    if (curOk && (Date.now() - this._lastAutoSwitchAt) < 20000) return false;
+
+    const isClearlyStronger =
+      !curOk ||
+      (bestQ >= curQ + 8) ||
+      (bestQ > curQ && (curMs - bestMs) >= 35) ||
+      ((curMs - bestMs) >= 60 && bestQ >= curQ);
+
+    if (!isClearlyStronger) return false;
+
+    this._lastAutoSwitchAt = Date.now();
+    this.emitToast('info', `تم اكتشاف سيرفر أقوى (${best.countryAr} · ${bestMs}ms) — جاري التبديل تلقائياً...`);
+    try {
+      await this.connect(best.id, { isFailover: true });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async diagnostics() {
@@ -2215,6 +2275,7 @@ class VpnEngine extends EventEmitter {
     this._stopOfflineWait();
     if (this._autoProbeBootTimer) { clearTimeout(this._autoProbeBootTimer); this._autoProbeBootTimer = null; }
     if (this._autoProbeInterval) { clearInterval(this._autoProbeInterval); this._autoProbeInterval = null; }
+    if (this._autoSwitchTimer) { clearInterval(this._autoSwitchTimer); this._autoSwitchTimer = null; }
     if (this._schedulerTimer) { clearInterval(this._schedulerTimer); this._schedulerTimer = null; }
     await this._stopActiveTunnel(true);
   }
